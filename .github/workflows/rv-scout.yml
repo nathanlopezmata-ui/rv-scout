@@ -1,6 +1,12 @@
 name: RV Scout
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'site/index.html'
+      - 'scripts/**'
+      - '.github/workflows/rv-scout.yml'
   schedule:
     - cron: '17 11,23 * * *'
 
@@ -28,6 +34,9 @@ jobs:
         env:
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
         run: python3 scripts/refresh.py
+
+      - name: Collect seller photos and refine listing prices
+        run: python3 scripts/enrich.py
 
       - name: Save price history
         run: |
