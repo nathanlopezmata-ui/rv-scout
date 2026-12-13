@@ -38,6 +38,12 @@ jobs:
       - name: Collect seller photos and refine listing prices
         run: python3 scripts/enrich.py
 
+      - name: Install image decoder
+        run: python3 -m pip install --quiet Pillow
+
+      - name: Validate price and all three image sources
+        run: python3 scripts/publish.py
+
       - name: Save price history
         run: |
           git config user.name "github-actions[bot]"
