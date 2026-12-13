@@ -1,0 +1,53 @@
+name: RV Scout staging validation
+on:
+  push:
+    branches: [full-page-evidence-rebuild]
+    paths: ['.github/workflows/staging-validation.yml']
+permissions:
+  contents: read
+concurrency:
+  group: rv-scout-staging
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          python3 -m pip install --quiet Pillow "transformers>=4.48,<5" playwright
+          python3 -m pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: rv-scout-clip-bfc19449
+      - name: Parser and gallery regression tests
+        run: |
+          python3 -m compileall -q scripts
+          python3 scripts/test_research_full.py
+      - name: Live search and full-page evidence extraction
+        env:
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+        run: |
+          python3 scripts/refresh.py
+          python3 scripts/enrich.py
+          python3 scripts/research_full.py
+      - name: Check candidate publication invariants
+        env:
+          REQUIRE_REAL_MATCH: '1'
+        run: python3 scripts/check_publication.py
+      - name: Browser rendering and image loading
+        if: success() || failure()
+        env:
+          REQUIRE_REAL_MATCH: '1'
+        run: |
+          python3 -m playwright install chromium --with-deps
+          python3 scripts/check_browser.py
+      - name: Preserve staging evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-inventory
+          path: site/inventory.json
+          retention-days: 7
