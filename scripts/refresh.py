@@ -29,9 +29,9 @@ data["credits"].setdefault(month, 0)
 def save():
     path.write_text(json.dumps(data, indent=2))
 
-if slot in data["slots"] and data.get("verification_layout_v2"):
+if slot in data["slots"] and data.get("verification_quality_v3"):
     raise SystemExit(0)
-data["verification_layout_v2"]=True
+data["verification_quality_v3"]=True
 if slot not in data["slots"]:
     data["slots"].append(slot)
 data["slots"] = data["slots"][-70:]
@@ -136,10 +136,10 @@ for x in data["leads"].values():
 todo=[]
 for identity,x in targets.items():
     entry=catalog.setdefault(identity,{})
-    if len([k for k in ("floorplan","exterior","interior") if entry.get(k)])==3: continue
+    if all(x.get("verified_gallery",{}).get(k) for k in ("floorplan","exterior","interior")): continue
     last=entry.get("attempted","")
     try:
-        if now-datetime.datetime.fromisoformat(last)<datetime.timedelta(days=7): continue
+        if now-datetime.datetime.fromisoformat(last)<datetime.timedelta(days=2): continue
     except ValueError: pass
     todo.append((identity,x))
 todo.sort(key=lambda pair:(layout_evidence(pair[1].get("snippet",""))["status"]!="match",catalog[pair[0]].get("attempted",""),"356QB" not in pair[0]))
@@ -149,18 +149,30 @@ for identity,x in todo[:2]:
     entry["attempted"]=stamp
     data["credits"][month]+=1
     save()
-    query=identity.replace("|"," ")+" RV exact model year floor plan exterior interior manufacturer brochure photos"
+    missing=[k for k in ("floorplan","exterior","interior") if not x.get("verified_gallery",{}).get(k)]
+    kind=missing[int(entry.get("search_round",0))%len(missing)] if missing else "floorplan"
+    entry["search_round"]=int(entry.get("search_round",0))+1
+    query=identity.replace("|"," ")+" RV "+kind+" exact model year dealer gallery manufacturer photos"
     try:
         request=urllib.request.Request("https://api.tavily.com/search",data=json.dumps({"query":query,"search_depth":"basic","auto_parameters":False,"max_results":6,"include_images":True,"include_image_descriptions":True}).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"})
         with urllib.request.urlopen(request,timeout=45) as response: result=json.load(response)
+        sources=entry.setdefault("source_pages",[])
+        for hit in result.get("results",[]):
+            u=hit.get("url","")
+            if isinstance(u,str) and urlsplit(u).scheme=="https" and urlsplit(u).hostname and exact_identity(x,str(hit.get("title",""))):
+                if u not in sources: sources.append(u)
+        entry["source_pages"]=sources[-10:]
         for img in result.get("images",[]):
             if not isinstance(img,dict): continue
             url=img.get("url",""); desc=img.get("description","")
             if not isinstance(desc,str) or not exact_identity(x,desc): continue
             if not isinstance(url,str) or urlsplit(url).scheme!="https" or not urlsplit(url).hostname: continue
             kinds=[k for k,pattern in [("floorplan",r"floor[\s-]*plan|layout drawing"),("exterior",r"exterior|outside|front view|rear view"),("interior",r"interior|kitchen|living room|bedroom|bunkhouse|bathroom|dinette")] if re.search(pattern,desc,re.I)]
-            if len(kinds)==1 and not entry.get(kinds[0]):
-                entry[kinds[0]]={"url":url,"source":url,"description":desc,"search_matched":True}
+            if len(kinds)==1:
+                k=kinds[0]
+                candidates=entry.setdefault("image_candidates",{}).setdefault(k,[])
+                if not any(v["url"]==url for v in candidates): candidates.append({"url":url,"description":desc})
+                entry["image_candidates"][k]=candidates[-8:]
     except urllib.error.HTTPError as error:
         print("Reference search HTTP error:",error.code)
         if error.code in (401,403,429,432,433): break
