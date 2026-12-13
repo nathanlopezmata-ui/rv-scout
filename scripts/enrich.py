@@ -182,7 +182,7 @@ def photos(html,url,model,title):
             continue
         src=urljoin(url,v)
         p=urlsplit(src)
-        if p.scheme!="https" or not p.hostname or p.username or p.password or re.search(r"(?:logo|placeholder|no[-_]?image|default[-_]?image|favicon|sprite|banner)",p.path,re.I):
+        if p.scheme!="https" or not p.hostname or p.username or p.password or re.search(r"(?:logo|placeholder|no[-_]?image|default[-_]?image|favicon|sprite|banner|/white\.gif|/spacer\.gif)",p.path,re.I):
             continue
         if src not in out:
             out.append(src)
@@ -347,7 +347,7 @@ def direct_evidence(html,x):
                     if 5000<=v<=200000: values.add(v)
         if len(values)==1: price=values.pop()
     # A live, identifiable dealer offer is evidence of advertised availability, not guaranteed stock.
-    if status=="unconfirmed" and price and re.search(r"\bstock\s*(?:#|number|no\.?)\s*[:#]?\s*[A-Z0-9-]+",segment,re.I) and re.search(r"\b(?:contact sales|request information|get (?:more )?info|make an offer|contact us|call (?:us|for details)|schedule (?:a )?(?:visit|tour)|get pre-qualified|send email|ask the product expert)\b",body[:12000],re.I) and not re.search(r"\b(?:sale pending|sold out|no longer available|this (?:rv|unit|vehicle) (?:has been sold|is sold))\b",body[:12000],re.I):
+    if status=="unconfirmed" and price and re.search(r"\bstock\s*(?:#|number|no\.?)\s*[:#]?\s*[A-Z0-9-]+",segment,re.I) and re.search(r"\b(?:contact sales|request information|get (?:more )?info|make an offer|contact us|call (?:us|for details)|schedule (?:a )?(?:visit|tour)|get pre-qualified|send email|contact dealer|request a quote|request price)\b",body[:12000],re.I) and not re.search(r"\b(?:sale pending|sold out|no longer available|this (?:rv|unit|vehicle) (?:has been sold|is sold))\b",body[:12000],re.I):
         status="advertised_available"
     return status,price
 
@@ -376,6 +376,8 @@ def indexed_status(x):
     return "unconfirmed"
 
 def layout_evidence(text):
+    if re.search(r"\b(?:one|1|single)\s+(?:private\s+)?bedroom\b",text,re.I) and not re.search(r"\b(?:two|2)\s+(?:private\s+|separate\s+)?bedrooms\b",text,re.I):
+        return {"status":"mismatch"}
     # Use only unit-specific description/specs, not related models or marketing.
     text=re.split(r"(?i)\b(?:standard features|similar units|similar rvs|related listings|disclaimer|ask the product expert)\b",text,maxsplit=1)[0]
     if re.search(r"\b(?:one|1|single)\s+(?:full\s+)?(?:bathroom|bath)\b|\b(?:one|1|single)\s+bedroom\b|\b(?:bath and a half|one and a half baths|1\.5 baths|half bath)\b|\b(?:no|without)\s+(?:washer|laundry)",text,re.I):
