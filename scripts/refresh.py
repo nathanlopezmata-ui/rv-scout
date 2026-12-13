@@ -29,10 +29,11 @@ data["credits"].setdefault(month, 0)
 def save():
     path.write_text(json.dumps(data, indent=2))
 
-if slot in data["slots"]:
+if slot in data["slots"] and data.get("verification_rebuild_v1"):
     raise SystemExit(0)
-
-data["slots"].append(slot)
+data["verification_rebuild_v1"]=True
+if slot not in data["slots"]:
+    data["slots"].append(slot)
 data["slots"] = data["slots"][-70:]
 
 queries = [(m, f'used "{m}" RV individual listing stock number sale price dealer photos')
