@@ -83,7 +83,7 @@ button.map-button{background:#233543;color:#edf3f8;border:1px solid #456;border-
 <button class="map-button" id="map-fit" type="button">Fit visible listings</button>
 <p class="map-note">Only individual listings with an identifiable city/state are mapped. Distance is straight-line mileage, not driving distance or a shipping quote. City coordinates: <a href="https://github.com/kelvins/US-Cities-Database" target="_blank" rel="noopener noreferrer">U.S. Cities Database (MIT)</a>.</p>
 </section>
-<h2>Seller-verified price, layout and advertised availability</h2><p><small>Current seller-page evidence, not a guarantee that a unit has not sold since the check.</small></p><div id="cards"></div><section id="review-section" hidden><h2>Separate leads — verification needed</h2><p><small>Every listing here still has a seller-checked price and three source-checked images. Availability alone is unconfirmed.</small></p><div id="review-cards" class="review-grid"></div></section>
+<h2>Seller-verified price, layout and advertised availability</h2><p><small>Dealer-page evidence may come from a direct page read or a search-provider full-page extraction. Prices and availability may change; contact the seller before traveling.</small></p><div id="cards"></div><section id="review-section" hidden><h2>Separate leads — verification needed</h2><p><small>Every listing here still has a seller-checked price and three source-checked images. Availability alone is unconfirmed.</small></p><div id="review-cards" class="review-grid"></div></section>
 </main>
 <dialog id="photo-dialog" class="gallery-dialog"><div class="gallery-actions"><h3 id="photo-title"></h3><button id="photo-close" type="button">Close ×</button></div><div id="photo-large"></div><div class="gallery-actions"><button id="photo-prev" type="button">← Previous</button><span id="photo-count"></span><button id="photo-next" type="button">Next →</button></div><p>Reference images illustrate the exact model and year, not the condition of the unit for sale. Seller images may also be stock photos.</p><a id="photo-listing" target="_blank" rel="noopener noreferrer">Open full seller gallery</a></dialog>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
@@ -269,9 +269,10 @@ function available(x){
     return x.availability==="advertised_available" && Number.isFinite(Date.parse(x.availability_checked)) && Date.now()-Date.parse(x.availability_checked)<48*3600000;
 }
 function complete(x){return x.publish_ready===true&&browserReady.has(x.url)&&x.price_evidence==="seller_page"&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(Date.parse(x.price_checked))&&Date.now()-Date.parse(x.price_checked)<48*3600000&&["floorplan","exterior","interior"].every(k=>x.verified_gallery?.[k]?.url);}
-function verified(x){return complete(x)&&x.layout?.status==="match"&&available(x)&&x.availability_evidence==="seller_page"&&x.price_evidence==="seller_page"&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(Date.parse(x.price_checked))&&Date.now()-Date.parse(x.price_checked)<48*3600000;}
+function verified(x){return complete(x)&&x.layout?.status==="match"&&available(x)&&["seller_page","seller_page_extract"].includes(x.availability_evidence)&&x.price_evidence==="seller_page"&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(Date.parse(x.price_checked))&&Date.now()-Date.parse(x.price_checked)<48*3600000;}
 function individual(x){
     if(x.availability==="unavailable"||pendingConflict(x)||x.layout?.status==="mismatch"||(!x.layout&&x.indexed_layout?.status==="mismatch"))return false;
+    if(x.publish_ready===true&&x.layout?.status==="match"&&x.individual===true)return true;
     const t=x.title||"",s=x.snippet||"",u=x.url||"";
     if(x.individual===false)return false;
     if(!/\b(?:19|20)\d{2}\b/.test(t)||/\b(?:sold|rvs for sale|campers for sale|inventory|price range|floorplans|specifications|model info|values)\b/i.test(t)||/\bnew\s+(?:(?:19|20)\d{2}|fifth wheel|travel trailer|destination trailer)\b/i.test(t+" "+s)||/youtube\.com|\/rv-research\/|jdpower\.com/.test(u))return false;
@@ -358,13 +359,14 @@ function draw(){
         card.append(referenceGallery(x));
         add("h3",(x.model.includes("356QB")?"📌 ":"")+x.model);
         add("p",x.price?"$"+x.price.toLocaleString()+(x.price_evidence==="seller_page"?"":" (indexed, unverified)"):"Price unverified","price");
-        if(x.price_evidence==="seller_page")add("small","Seller price checked: "+x.price_checked.slice(0,10));
+        if(x.price_evidence==="seller_page")add("small","Dealer-page price read: "+x.price_checked.slice(0,10)+(x.price_method==="direct"?" · direct":" · via full-page search/extraction"));
+        if(x.price_quote)add("small","Price evidence: "+x.price_quote);
         add("h4",x.title);
         add("p",pendingConflict(x)?"Sale pending reported by RV Envy — excluded from available count":available(x)?"Advertised available · checked "+x.availability_checked.slice(0,10):"Availability unconfirmed — not counted as available","badge");
         add("p",x.loc?x.loc.city+", "+x.loc.state+" · "+x.miles+" mi from Woods Hole (straight-line)":"Location not confirmed","location");
         const details=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Seller description";details.append(summary);const description=document.createElement("p");description.textContent=x.snippet;details.append(description);card.append(details);
         add("small","Last observed: "+x.last_seen.slice(0,10));
-        if(x.availability_checked&&x.availability_evidence==="seller_page")add("small","Seller availability checked: "+x.availability_checked.slice(0,10));
+        if(x.availability_checked&&["seller_page","seller_page_extract"].includes(x.availability_evidence))add("small","Availability page read: "+x.availability_checked.slice(0,10));
         add("p","Verified price history: "+((x.verified_history||[]).map(h=>h.date.slice(0,10)+" $"+h.price.toLocaleString()).join(" → ")||"No seller-verified observations yet"));
         if((x.history||[]).length){const old=document.createElement("details"),s=document.createElement("summary"),p=document.createElement("p");s.textContent="Earlier unverified price observations";p.textContent=x.history.map(h=>h.date.slice(0,10)+" $"+h.price.toLocaleString()).join(" → ");old.append(s,p);card.append(old);}
         add("small",x.layout?.status==="match"?"Seller description supports two private sleeping rooms, two full baths and laundry prep.":x.indexed_layout?.status==="match"?"Search result supports the requested layout; not independently verified.":"Layout unverified.");
@@ -380,7 +382,7 @@ function draw(){
     if(!list.some(verified))$("cards").textContent="No complete, seller-verified units match your filters. The scanner is withholding incomplete listings rather than showing broken images or unknown prices.";
     if($("unconfirmed").checked&&!list.some(x=>!verified(x)))$("review-cards").textContent="No additional leads match the filters.";
     const active=all.filter(verified), under=active.filter(x=>x.price&&x.price<30000), photos=active.filter(complete);
-    $("status").textContent=active.length+" seller-verified price and availability · "+under.length+" seller-verified under $30,000 · "+photos.length+" with all three images · "+all.filter(x=>complete(x)&&!verified(x)).length+" availability unconfirmed · "+list.length+" cards displayed · last search: "+(lastUpdated||"Not yet run")+" · Pending checks: "+(qualityGate.missing_current_price||0)+" pricing, "+(qualityGate.missing_images||0)+" photos";
+    $("status").textContent=active.length+" seller-verified price and availability · "+under.length+" seller-verified under $30,000 · "+photos.length+" with all three images · "+all.filter(x=>complete(x)&&!verified(x)).length+" availability unconfirmed · "+list.length+" cards displayed · last search: "+(lastUpdated||"Not yet run")+" · Pending checks: "+(qualityGate.missing_current_price||0)+" pricing, "+(qualityGate.missing_images||0)+" photos · "+(qualityGate.sources_extracted||0)+" full pages retrieved · "+(qualityGate.sources_unresolved||0)+" unresolved";
 }
 function checkBrowserImage(url){return new Promise(resolve=>{const img=new Image();let done=false;const finish=ok=>{if(done)return;done=true;clearTimeout(timer);resolve(ok);};const timer=setTimeout(()=>finish(false),10000);img.onload=()=>finish(img.naturalWidth>=300&&img.naturalHeight>=160);img.onerror=()=>finish(false);img.referrerPolicy="no-referrer";img.src=url;});}
 fetch("inventory.json",{cache:"no-store"})
