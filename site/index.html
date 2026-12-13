@@ -30,13 +30,23 @@ small{color:#aebfc9}
 .location{color:#b6e3ff;font-weight:bold}
 #cards article{scroll-margin-top:15px}
 button.map-button{background:#233543;color:#edf3f8;border:1px solid #456;border-radius:8px;padding:8px 12px;cursor:pointer}
- .rv-photo{display:block;width:100%;height:190px;object-fit:cover;border-radius:8px;background:#243743}
+ .rv-photo{display:block;width:100%;height:220px;object-fit:contain;border-radius:8px;background:#243743}
 .photo-note{font-size:12px;color:#aebfc9;margin:5px 0 12px}
 .photo-fallback{display:grid;place-items:center;height:110px;background:#243743;border-radius:8px;color:#aebfc9;font-size:14px;text-align:center}
 .popup-photo{display:block;width:180px;max-height:100px;object-fit:cover;border-radius:5px;margin:6px 0}
 .map-controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .map-controls label{font-size:14px}
 .badge{font-size:12px;color:#ffd28a}
+ 
+.gallery{position:relative}
+.gallery-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}
+.gallery-actions button,.gallery-dialog button{background:#233543;color:#edf3f8;border:1px solid #456;border-radius:7px;padding:8px 12px;cursor:pointer}
+.gallery-open{display:block;width:100%;background:none;border:0;padding:0;cursor:zoom-in}
+.gallery-dialog{width:min(900px,95vw);max-height:95vh;background:#182b39;color:#edf3f8;border:1px solid #456;border-radius:12px;padding:16px}
+.gallery-dialog::backdrop{background:#050a10dd}
+.gallery-dialog img{width:100%;height:min(66vh,650px);object-fit:contain;background:#101820;border-radius:8px}
+.gallery-dialog h3{margin:4px 0 12px}
+.gallery-dialog p{font-size:13px;color:#aebfc9}
 </style></head>
 <body>
 <header>
@@ -70,6 +80,7 @@ button.map-button{background:#233543;color:#edf3f8;border:1px solid #456;border-
 </section>
 <div id="cards"></div>
 </main>
+<dialog id="photo-dialog" class="gallery-dialog"><div class="gallery-actions"><h3 id="photo-title"></h3><button id="photo-close" type="button">Close ×</button></div><div id="photo-large"></div><div class="gallery-actions"><button id="photo-prev" type="button">← Previous</button><span id="photo-count"></span><button id="photo-next" type="button">Next →</button></div><p>Seller-provided images may include stock or floor plan images. Verify the actual RV with the seller.</p><a id="photo-listing" target="_blank" rel="noopener noreferrer">Open full seller gallery</a></dialog>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 let leads=[],lastUpdated="";
@@ -183,7 +194,7 @@ function drawMap(list){
             p.textContent=x.model+" · "+(x.price?"$"+x.price.toLocaleString():"Price unknown")+" · "+x.miles+" mi from Woods Hole (straight-line)";
             const a=document.createElement("a");a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="View listing";
             p.append(document.createElement("br"),a);popup.append(p);
-            if(x.photo){const img=photoElement(x,true);if(img)popup.append(img);}
+            if(x.photo){const img=photoElement(x,true);if(img){img.style.cursor="zoom-in";img.addEventListener("click",()=>openGallery(x,0));popup.append(img);}}
         }
         L.circleMarker([loc.lat,loc.lon],{radius:group.length>1?12:8,color:under?"#116f50":priced?"#225c92":"#627180",
             fillColor:under?"#37d9a0":priced?"#68adff":"#a4afba",weight:2,fillOpacity:.9}).bindPopup(popup).addTo(pins);
@@ -221,6 +232,47 @@ function photoElement(x,popup=false){
     return img;
 }
 
+
+function photoURLs(x){
+    return [...new Set([...(Array.isArray(x.photos)?x.photos:[]),x.photo].filter(v=>{
+        if(typeof v!=="string")return false;
+        try{const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password;}catch{return false;}
+    }))];
+}
+let activePhotos=[],activePhoto=0;
+function showLarge(){
+    const holder=$("photo-large");holder.replaceChildren();
+    const img=photoElement({photo:activePhotos[activePhoto]});if(img)holder.append(img);
+    $("photo-count").textContent=(activePhoto+1)+" / "+activePhotos.length;
+    $("photo-prev").disabled=activePhotos.length<2;
+    $("photo-next").disabled=activePhotos.length<2;
+}
+function openGallery(x,start){
+    activePhotos=photoURLs(x);if(!activePhotos.length)return;
+    activePhoto=start||0;$("photo-title").textContent=x.title;
+    $("photo-listing").href=x.url;showLarge();$("photo-dialog").showModal();
+}
+$("photo-close").onclick=()=>$("photo-dialog").close();
+$("photo-prev").onclick=()=>{activePhoto=(activePhoto-1+activePhotos.length)%activePhotos.length;showLarge();};
+$("photo-next").onclick=()=>{activePhoto=(activePhoto+1)%activePhotos.length;showLarge();};
+$("photo-dialog").addEventListener("keydown",e=>{if(e.key==="ArrowLeft")$("photo-prev").click();if(e.key==="ArrowRight")$("photo-next").click();});
+function galleryCard(x){
+    const urls=photoURLs(x),wrap=document.createElement("div");wrap.className="gallery";
+    if(!urls.length){wrap.className="photo-fallback";wrap.textContent="No seller photo available — open listing gallery below";return wrap;}
+    let i=0;const open=document.createElement("button");open.type="button";open.className="gallery-open";open.setAttribute("aria-label","Enlarge seller photo");
+    open.onclick=()=>openGallery(x,i);
+    const controls=document.createElement("div");controls.className="gallery-actions";
+    const prev=document.createElement("button"),next=document.createElement("button"),count=document.createElement("span");
+    prev.type=next.type="button";prev.textContent="←";next.textContent="→";
+    prev.setAttribute("aria-label","Previous photo");next.setAttribute("aria-label","Next photo");
+    function paint(){open.replaceChildren();const img=photoElement({photo:urls[i]});if(img)open.append(img);count.textContent=(i+1)+" / "+urls.length;}
+    prev.onclick=()=>{i=(i-1+urls.length)%urls.length;paint();};
+    next.onclick=()=>{i=(i+1)%urls.length;paint();};
+    controls.append(prev,count,next);wrap.append(open);
+    if(urls.length>1)wrap.append(controls);
+    const note=document.createElement("div");note.className="photo-note";note.textContent="Seller photos • click to enlarge • may include stock images";wrap.append(note);paint();return wrap;
+}
+
 function draw(){
     const q=$("search").value.toLowerCase();
     const candidates=leads.filter(x=>individual(x)&&JSON.stringify(x).toLowerCase().includes(q));
@@ -244,14 +296,12 @@ function draw(){
             if(cls)e.className=cls;
             card.append(e);
         }
-        const preview=photoElement(x);
-        if(preview){card.append(preview);add("div","Seller page preview • may be stock imagery","photo-note");}
-        else{const box=document.createElement("div");box.className="photo-fallback";box.textContent="No listing photo available — open seller gallery below";card.append(box);}
+        card.append(galleryCard(x));
         add("h3",(x.model.includes("356QB")?"📌 ":"")+x.model);
         add("p",x.price?"$"+x.price.toLocaleString():"Price unverified","price");
         add("h4",x.title);
         add("p",x.loc?x.loc.city+", "+x.loc.state+" · "+x.miles+" mi from Woods Hole (straight-line)":"Location not confirmed","location");
-        add("p",x.snippet);
+        const details=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Seller description";details.append(summary);const description=document.createElement("p");description.textContent=x.snippet;details.append(description);card.append(details);
         add("small","Last observed: "+x.last_seen.slice(0,10));
         add("p","Price history: "+x.history.map(h=>"$"+h.price.toLocaleString()).join(" → "));
         const link=document.createElement("a");
