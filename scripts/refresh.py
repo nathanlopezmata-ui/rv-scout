@@ -1,6 +1,7 @@
 import os, json, datetime, re, urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
+from enrich import labelled_price, exact_identity, individual
 
 path = Path("site/inventory.json")
 data = json.loads(path.read_text())
@@ -44,7 +45,7 @@ queries += [
     ("Discovery", "used fifth wheel two full baths bunkhouse under $30000 RV dealer stock number photos")
 ]
 
-for model, query in queries:
+for model, query in queries[:10]+[queries[10+(now.day+i)%5] for i in range(2)]:
     if data["credits"][month] >= 900:
         break
     data["credits"][month] += 1
@@ -83,16 +84,15 @@ for model, query in queries:
             amounts = {int(x.replace(",", "")) for x in
                        re.findall(r"\$\s*([\d,]+)", title + " " + snippet)}
             amounts = {x for x in amounts if 5000 <= x <= 200000}
-            price = next(iter(amounts)) if len(amounts) == 1 else None
+            price = labelled_price(snippet)
             old = data["leads"].get(url, {"history": [], "first_seen": stamp})
             history = old["history"]
-            if price and (not history or history[-1]["price"] != price):
-                history.append({"date": stamp, "price": price})
+            # Only seller-page verified prices enter the new verified price history.
             old.update({
                 "model": model,
                 "title": title,
                 "snippet": snippet,
-                "price": price,
+                "indexed_price": price,
                 "url": url,
                 "last_seen": stamp
             })
@@ -108,4 +108,50 @@ for model, query in queries:
     save()
 
 data["updated"] = stamp
+save()
+# Search separately for exact-year/model reference images. Cache by model, not listing.
+# Image descriptions are search evidence, not dealer confirmation or unit photographs.
+catalog=data.setdefault("reference_catalog",{})
+targets={}
+for x in data["leads"].values():
+    if not individual(x) or x.get("model")=="Discovery": continue
+    yr=re.search(r"\b(?:19|20)\d{2}\b",x.get("title",""))
+    if not yr: continue
+    p=labelled_price(x.get("snippet",""))
+    if p is not None and p>=30000: continue
+    if re.search(r"\b(?:sale pending|no longer available|sold out)\b",x.get("snippet",""),re.I): continue
+    targets[yr.group()+"|"+x["model"]]=x
+todo=[]
+for identity,x in targets.items():
+    entry=catalog.setdefault(identity,{})
+    if len([k for k in ("floorplan","exterior","interior") if entry.get(k)])==3: continue
+    last=entry.get("attempted","")
+    try:
+        if now-datetime.datetime.fromisoformat(last)<datetime.timedelta(days=7): continue
+    except ValueError: pass
+    todo.append((identity,x))
+todo.sort(key=lambda pair:(catalog[pair[0]].get("attempted",""),"356QB" not in pair[0]))
+for identity,x in todo[:2]:
+    if data["credits"][month]>=900: break
+    entry=catalog[identity]
+    entry["attempted"]=stamp
+    data["credits"][month]+=1
+    save()
+    query=identity.replace("|"," ")+" RV exact model year floor plan exterior interior manufacturer brochure photos"
+    try:
+        request=urllib.request.Request("https://api.tavily.com/search",data=json.dumps({"query":query,"search_depth":"basic","auto_parameters":False,"max_results":6,"include_images":True,"include_image_descriptions":True}).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"})
+        with urllib.request.urlopen(request,timeout=45) as response: result=json.load(response)
+        for img in result.get("images",[]):
+            if not isinstance(img,dict): continue
+            url=img.get("url",""); desc=img.get("description","")
+            if not isinstance(desc,str) or not exact_identity(x,desc): continue
+            if not isinstance(url,str) or urlsplit(url).scheme!="https" or not urlsplit(url).hostname: continue
+            kinds=[k for k,pattern in [("floorplan",r"floor[\s-]*plan|layout drawing"),("exterior",r"exterior|outside|front view|rear view"),("interior",r"interior|kitchen|living room|bedroom|bunkhouse|bathroom|dinette")] if re.search(pattern,desc,re.I)]
+            if len(kinds)==1 and not entry.get(kinds[0]):
+                entry[kinds[0]]={"url":url,"source":url,"description":desc,"search_matched":True}
+    except urllib.error.HTTPError as error:
+        print("Reference search HTTP error:",error.code)
+        if error.code in (401,403,429,432,433): break
+    except Exception as error: print("Reference search:",type(error).__name__)
+    save()
 save()
