@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RV Scout</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101820;color:#edf3f8;font:16px Arial,sans-serif}
+header{background:#182b39;padding:28px}
+main{max-width:1200px;margin:auto;padding:20px}
+h1{margin:0;color:#64d8b5;font-size:36px}
+p{line-height:1.5}
+input,select{padding:12px;border:1px solid #456;background:#233543;color:white;border-radius:8px}
+.controls{display:flex;gap:10px;flex-wrap:wrap}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:20px}
+article{background:#1b2935;border:1px solid #304555;border-radius:12px;padding:20px}
+.price{font-size:27px;color:#64d8b5;font-weight:bold}
+a{color:#8bcaff}
+small{color:#aebfc9}
+</style>
+</head>
+<body>
+<header>
+<h1>RV Scout</h1>
+<p>Two bedrooms | Two full bathrooms | Laundry hookups | Under $30,000</p>
+</header>
+<main>
+<h2>Priority models</h2>
+<p>📌 Salem Hemisphere 356QB<br>📌 Wildwood Heritage Glen 356QB</p>
+<p id="status">Loading inventory...</p>
+<p><small>Automated search leads are unverified. Confirm price, location, availability, condition and laundry hookups with the seller.</small></p>
+<div class="controls">
+<input id="search" placeholder="Model, state or seller">
+<select id="sort">
+<option value="priority">Pinned models first</option>
+<option value="price">Lowest price</option>
+<option value="recent">Recently observed</option>
+</select>
+<label><input type="checkbox" id="budget" checked> Under $30,000</label>
+</div>
+<div id="cards"></div>
+</main>
+<script>
+let leads=[];
+const $=id=>document.getElementById(id);
+function draw(){
+    const q=$("search").value.toLowerCase();
+    let list=leads.filter(x=>
+        JSON.stringify(x).toLowerCase().includes(q) &&
+        (!$("budget").checked || x.price && x.price<30000)
+    );
+    if($("sort").value==="price"){
+        list.sort((a,b)=>(a.price||Infinity)-(b.price||Infinity));
+    }else if($("sort").value==="recent"){
+        list.sort((a,b)=>b.last_seen.localeCompare(a.last_seen));
+    }else{
+        list.sort((a,b)=>Number(b.model.includes("356QB"))-Number(a.model.includes("356QB")));
+    }
+    $("cards").replaceChildren();
+    for(const x of list){
+        const card=document.createElement("article");
+        function add(tag,value,cls){
+            const e=document.createElement(tag);
+            e.textContent=value;
+            if(cls)e.className=cls;
+            card.append(e);
+        }
+        add("h3",(x.model.includes("356QB")?"📌 ":"")+x.model);
+        add("p",x.price?"$"+x.price.toLocaleString():"Price unverified","price");
+        add("h4",x.title);
+        add("p",x.snippet);
+        add("small","Last observed: "+x.last_seen.slice(0,10));
+        add("p","Price history: "+x.history.map(h=>"$"+h.price.toLocaleString()).join(" → "));
+        const link=document.createElement("a");
+        link.href=x.url;
+        link.target="_blank";
+        link.rel="noopener noreferrer";
+        link.textContent="View seller, location and photos";
+        card.append(link);
+        $("cards").append(card);
+    }
+    if(!list.length)$("cards").textContent="No matching priced leads. Try disabling the budget filter.";
+}
+fetch("inventory.json",{cache:"no-store"})
+.then(r=>r.json()).then(d=>{
+    leads=Object.values(d.leads);
+    $("status").textContent=leads.length+" search leads | Last run: "+(d.updated||"Not yet run");
+    draw();
+}).catch(()=>$("status").textContent="Inventory could not be loaded.");
+["search","sort","budget"].forEach(id=>$(id).addEventListener("input",draw));
+</script>
+</body>
+</html>
