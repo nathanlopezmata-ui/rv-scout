@@ -18,6 +18,7 @@ article{background:#1b2935;border:1px solid #304555;border-radius:12px;padding:2
 .price{font-size:27px;color:#64d8b5;font-weight:bold}
 a{color:#8bcaff}
 small{color:#aebfc9}
+.reference-gallery{display:grid;gap:8px;margin:0 0 12px}.reference-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.reference-gallery figure{margin:0;min-width:0}.reference-gallery img{width:100%;height:150px;object-fit:contain;background:#f2f4f6;border-radius:7px;display:block}.reference-gallery .main-plan img{height:205px}.reference-gallery figcaption{font-size:12px;color:#aebfc9;padding:4px 0}.reference-gallery .photo-fallback{height:115px}.reference-gallery a{font-size:12px}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
@@ -81,7 +82,7 @@ button.map-button{background:#233543;color:#edf3f8;border:1px solid #456;border-
 </section>
 <div id="cards"></div>
 </main>
-<dialog id="photo-dialog" class="gallery-dialog"><div class="gallery-actions"><h3 id="photo-title"></h3><button id="photo-close" type="button">Close ×</button></div><div id="photo-large"></div><div class="gallery-actions"><button id="photo-prev" type="button">← Previous</button><span id="photo-count"></span><button id="photo-next" type="button">Next →</button></div><p>Seller-provided images may include stock or floor plan images. Verify the actual RV with the seller.</p><a id="photo-listing" target="_blank" rel="noopener noreferrer">Open full seller gallery</a></dialog>
+<dialog id="photo-dialog" class="gallery-dialog"><div class="gallery-actions"><h3 id="photo-title"></h3><button id="photo-close" type="button">Close ×</button></div><div id="photo-large"></div><div class="gallery-actions"><button id="photo-prev" type="button">← Previous</button><span id="photo-count"></span><button id="photo-next" type="button">Next →</button></div><p>Reference images illustrate the exact model and year, not the condition of the unit for sale. Seller images may also be stock photos.</p><a id="photo-listing" target="_blank" rel="noopener noreferrer">Open full seller gallery</a></dialog>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 let leads=[],lastUpdated="";
@@ -215,7 +216,49 @@ fetch("https://raw.githubusercontent.com/kelvins/US-Cities-Database/main/csv/us_
 }).catch(()=>{cityError=true;drawMap(visible)});
 
 
+const referenceCatalog={
+"2022|Salem Hemisphere 356QB":{
+ floorplan:{url:"https://assets-cdn.interactcp.com/interactrv/unit_tech_drawing/unit_tech_drawing_202209130244296216510191.png?modified=0428202519374618",source:"https://www.bluecompassrv.com/product/used-2022-forest-river-rv-salem-hemisphere-356qb-3321637-5"},
+ exterior:{url:"https://images.squarespace-cdn.com/content/v1/694af445fa52f77eebe580ab/1767763019440-EX8NLCRLEGC4MCDSUAF0/TFRV02-2022%2BSalem%2BHemisphere%2B356QB-1.jpg",source:"https://www.teshuafarmsrvs.com/rentals/2022-salem-hemisphere-356qb"},
+ interior:{url:"https://images.squarespace-cdn.com/content/v1/694af445fa52f77eebe580ab/1767743289276-10NJ5CMQ0OP7EHPASLZL/TFRV02-2022%2BSalem%2BHemisphere%2B356QB-7.JPG",source:"https://www.teshuafarmsrvs.com/rentals/2022-salem-hemisphere-356qb"}
+},
+"2017|Forest River Sierra 381RBOK":{
+ floorplan:{url:"https://assets-cdn.interactcp.com/interactrv/unit_tech_drawing/unit_tech_drawing_201706270911576158452617.jpg?modified=0428202519374618",source:"https://www.bluecompassrv.com/product/used-2017-forest-river-rv-sierra-381rbok-3397154-5"}
+}
+};
+function referenceGallery(x){
+ const yr=(x.title||"").match(/\b(?:19|20)\d{2}\b/)?.[0];
+ const ref=referenceCatalog[yr+"|"+x.model]||{};
+ const wrap=document.createElement("div");wrap.className="reference-gallery";
+ const pair=document.createElement("div");pair.className="reference-pair";
+ function tile(kind,label){
+   const figure=document.createElement("figure");
+   if(kind==="floorplan")figure.className="main-plan";
+   const seller=x.typed_photos?.[kind], modelRef=ref[kind];
+   const item=seller?{url:seller,source:x.url}:modelRef;
+   const caption=document.createElement("figcaption");
+   caption.textContent=label+(seller?" · seller-provided":modelRef?" · same year/model reference, not this unit":" · not yet sourced");
+   const img=item&&photoElement({photo:item.url});
+   if(img){
+     img.alt=label+" — "+x.model;img.style.cursor="zoom-in";
+     img.onclick=()=>openGallery({...x,photo:item.url,photos:[item.url],url:item.source},0);
+     figure.append(img);
+   }else{
+     const box=document.createElement("div");box.className="photo-fallback";box.textContent=label+" not verified";figure.append(box);
+   }
+   figure.append(caption);
+   const link=document.createElement("a");link.target="_blank";link.rel="noopener noreferrer";
+   link.href=item?item.source:"https://www.google.com/search?tbm=isch&q="+encodeURIComponent((yr||"")+" "+x.model+" "+kind);
+   link.textContent=item?"Image source":"Find exact-model "+label.toLowerCase();
+   figure.append(link);return figure;
+ }
+ wrap.append(tile("floorplan","Floor plan"));pair.append(tile("exterior","Exterior"),tile("interior","Interior"));wrap.append(pair);return wrap;
+}
+function pendingConflict(x){
+ return /generalrv\.com\/rvs-for-sale\/used-2022-forest-river-salem-hemisphere-356qb-369533(?:[/?#]|$)/i.test(x.url||"");
+}
 function available(x){
+    if(pendingConflict(x))return false;
     return x.availability==="advertised_available" && Number.isFinite(Date.parse(x.availability_checked)) && Date.now()-Date.parse(x.availability_checked)<48*3600000;
 }
 function individual(x){
@@ -303,11 +346,11 @@ function draw(){
             if(cls)e.className=cls;
             card.append(e);
         }
-        card.append(galleryCard(x));
+        card.append(referenceGallery(x));
         add("h3",(x.model.includes("356QB")?"📌 ":"")+x.model);
         add("p",x.price?"$"+x.price.toLocaleString():"Price unverified","price");
         add("h4",x.title);
-        add("p",available(x)?"Advertised available · checked "+x.availability_checked.slice(0,10):"Availability unconfirmed — not counted as available","badge");
+        add("p",pendingConflict(x)?"Sale pending reported by RV Envy — excluded from available count":available(x)?"Advertised available · checked "+x.availability_checked.slice(0,10):"Availability unconfirmed — not counted as available","badge");
         add("p",x.loc?x.loc.city+", "+x.loc.state+" · "+x.miles+" mi from Woods Hole (straight-line)":"Location not confirmed","location");
         const details=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Seller description";details.append(summary);const description=document.createElement("p");description.textContent=x.snippet;details.append(description);card.append(details);
         add("small","Last observed: "+x.last_seen.slice(0,10));
@@ -318,6 +361,7 @@ function draw(){
         link.rel="noopener noreferrer";
         link.textContent="View seller, location and photos";
         card.append(link);
+        if(photoURLs(x).length){const extra=document.createElement("details");const title=document.createElement("summary");title.textContent="Additional seller gallery";extra.append(title,galleryCard(x));card.append(extra);}
         $("cards").append(card);
     }
     if(!list.length)$("cards").textContent="No recently checked available units match these filters. Turn on unconfirmed leads to investigate other units, or turn off the budget filter to see higher prices.";
