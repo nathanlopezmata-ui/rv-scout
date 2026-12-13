@@ -110,6 +110,14 @@ for model, query in queries[:10]+[queries[10+(now.day+i)%5] for i in range(2)]:
 
     save()
 
+# Seed specific dealer pages found in manual research; recheck via enrich.py.
+# Observed public web copies are not current dealer verification.
+for url,title,snippet in [
+    ("https://www.hilltopcamper.com/product/used-2017-forest-river-rv-sierra-381rbok-3780478-5","Used 2017 Forest River RV Sierra 381RBOK | Brainerd, MN | #20114A","Dealer page advertised Our Price: $29,995. Front master bedroom, rear private bunkhouse, two full baths, washer/dryer prep. 19 gallery images. Web copy may be stale."),
+    ("https://www.showmerv.com/product/used-2017-forest-river-rv-sierra-381rbok-3810653-5","Used 2017 Forest River RV Sierra 381RBOK | Clinton, MO | #E325","Dealer page advertised List Price: $27,900. Same-year 381RBOK model layout: front master bedroom, rear private bunkhouse, two full baths, washer/dryer prep. 29 gallery images. Web copy may be stale.")
+]:
+    if url not in data["leads"]:
+        data["leads"][url]={"model":"Forest River Sierra 381RBOK","title":title,"snippet":snippet,"url":url,"first_seen":stamp,"last_seen":stamp,"history":[],"availability":"unconfirmed","source_note":"Manually discovered public web copy; fresh seller verification required"}
 data["updated"] = stamp
 save()
 # Search separately for exact-year/model reference images. Cache by model, not listing.
@@ -123,7 +131,8 @@ for x in data["leads"].values():
     p=labelled_price(x.get("snippet",""))
     if p is not None and p>=30000: continue
     if re.search(r"\b(?:sale pending|no longer available|sold out)\b",x.get("snippet",""),re.I): continue
-    targets[yr.group()+"|"+x["model"]]=x
+    if layout_evidence(x.get("snippet",""))["status"]=="match" or p:
+        targets[yr.group()+"|"+x["model"]]=x
 todo=[]
 for identity,x in targets.items():
     entry=catalog.setdefault(identity,{})
@@ -133,7 +142,7 @@ for identity,x in targets.items():
         if now-datetime.datetime.fromisoformat(last)<datetime.timedelta(days=7): continue
     except ValueError: pass
     todo.append((identity,x))
-todo.sort(key=lambda pair:(catalog[pair[0]].get("attempted",""),"356QB" not in pair[0]))
+todo.sort(key=lambda pair:(layout_evidence(pair[1].get("snippet",""))["status"]!="match",catalog[pair[0]].get("attempted",""),"356QB" not in pair[0]))
 for identity,x in todo[:2]:
     if data["credits"][month]>=900: break
     entry=catalog[identity]
