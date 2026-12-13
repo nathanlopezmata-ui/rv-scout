@@ -69,7 +69,7 @@ button.map-button{background:#233543;color:#edf3f8;border:1px solid #456;border-
 </select>
 <label><input type="checkbox" id="budget" checked> Under $30,000</label>
 <label><input type="checkbox" id="unknown" checked> Include unknown prices</label>
-<label><input type="checkbox" id="unconfirmed"> Show leads with unconfirmed pricing or availability</label>
+<label><input type="checkbox" id="unconfirmed" checked> Show leads with unconfirmed pricing or availability</label>
 </div>
 <section class="map-panel">
 <h2>Nationwide RV map</h2>
@@ -80,7 +80,7 @@ button.map-button{background:#233543;color:#edf3f8;border:1px solid #456;border-
 <button class="map-button" id="map-fit" type="button">Fit visible listings</button>
 <p class="map-note">Only individual listings with an identifiable city/state are mapped. Distance is straight-line mileage, not driving distance or a shipping quote. City coordinates: <a href="https://github.com/kelvins/US-Cities-Database" target="_blank" rel="noopener noreferrer">U.S. Cities Database (MIT)</a>.</p>
 </section>
-<h2>Seller-verified price and advertised availability</h2><p><small>Current seller-page evidence, not a guarantee that a unit has not sold since the check.</small></p><div id="cards"></div><section id="review-section" hidden><h2>Separate leads — verification needed</h2><p><small>Search-index prices and uncertain availability are not included in confirmed counts or verified price history.</small></p><div id="review-cards" class="review-grid"></div></section>
+<h2>Seller-verified price, layout and advertised availability</h2><p><small>Current seller-page evidence, not a guarantee that a unit has not sold since the check.</small></p><div id="cards"></div><section id="review-section" hidden><h2>Separate leads — verification needed</h2><p><small>Only leads with evidence of the requested layout appear here. Indexed pricing and uncertain availability are not counted as confirmed.</small></p><div id="review-cards" class="review-grid"></div></section>
 </main>
 <dialog id="photo-dialog" class="gallery-dialog"><div class="gallery-actions"><h3 id="photo-title"></h3><button id="photo-close" type="button">Close ×</button></div><div id="photo-large"></div><div class="gallery-actions"><button id="photo-prev" type="button">← Previous</button><span id="photo-count"></span><button id="photo-next" type="button">Next →</button></div><p>Reference images illustrate the exact model and year, not the condition of the unit for sale. Seller images may also be stock photos.</p><a id="photo-listing" target="_blank" rel="noopener noreferrer">Open full seller gallery</a></dialog>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
@@ -263,9 +263,9 @@ function available(x){
     if(pendingConflict(x))return false;
     return x.availability==="advertised_available" && Number.isFinite(Date.parse(x.availability_checked)) && Date.now()-Date.parse(x.availability_checked)<48*3600000;
 }
-function verified(x){return available(x)&&x.availability_evidence==="seller_page"&&x.price_evidence==="seller_page"&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(Date.parse(x.price_checked))&&Date.now()-Date.parse(x.price_checked)<48*3600000;}
+function verified(x){return x.layout?.status==="match"&&available(x)&&x.availability_evidence==="seller_page"&&x.price_evidence==="seller_page"&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(Date.parse(x.price_checked))&&Date.now()-Date.parse(x.price_checked)<48*3600000;}
 function individual(x){
-    if(x.availability==="unavailable"||pendingConflict(x))return false;
+    if(x.availability==="unavailable"||pendingConflict(x)||x.layout?.status==="mismatch"||(!x.layout&&x.indexed_layout?.status==="mismatch"))return false;
     const t=x.title||"",s=x.snippet||"",u=x.url||"";
     if(x.individual===false)return false;
     if(!/\b(?:19|20)\d{2}\b/.test(t)||/\b(?:sold|rvs for sale|campers for sale|inventory|price range|floorplans|specifications|model info|values)\b/i.test(t)||/\bnew\s+(?:(?:19|20)\d{2}|fifth wheel|travel trailer|destination trailer)\b/i.test(t+" "+s)||/youtube\.com|\/rv-research\/|jdpower\.com/.test(u))return false;
@@ -327,7 +327,7 @@ function galleryCard(x){
 function draw(){
     const q=$("search").value.toLowerCase();
     const all=leads.filter(x=>individual(x));
-    const candidates=all.filter(x=>(verified(x)||$("unconfirmed").checked)&&JSON.stringify(x).toLowerCase().includes(q));
+    const candidates=all.filter(x=>(verified(x)||($("unconfirmed").checked&&(x.layout?.status==="match"||x.indexed_layout?.status==="match")))&&JSON.stringify(x).toLowerCase().includes(q));
     let list=candidates.filter(x=>!$("budget").checked || (x.price && x.price<30000) || ($("unknown").checked && !x.price));
     if($("sort").value==="price"){
         list.sort((a,b)=>(a.price||Infinity)-(b.price||Infinity));
@@ -360,7 +360,7 @@ function draw(){
         add("small","Last observed: "+x.last_seen.slice(0,10));
         add("p","Verified price history: "+((x.verified_history||[]).map(h=>h.date.slice(0,10)+" $"+h.price.toLocaleString()).join(" → ")||"No seller-verified observations yet"));
         if((x.history||[]).length){const old=document.createElement("details"),s=document.createElement("summary"),p=document.createElement("p");s.textContent="Earlier unverified price observations";p.textContent=x.history.map(h=>h.date.slice(0,10)+" $"+h.price.toLocaleString()).join(" → ");old.append(s,p);card.append(old);}
-        add("small","Confirm two bedrooms, two full bathrooms and laundry hookups with seller before purchase.");
+        add("small",x.layout?.status==="match"?"Seller description supports two private sleeping rooms, two full baths and laundry prep.":x.indexed_layout?.status==="match"?"Search result supports the requested layout; not independently verified.":"Layout unverified.");
         const link=document.createElement("a");
         link.href=x.url;
         link.target="_blank";
