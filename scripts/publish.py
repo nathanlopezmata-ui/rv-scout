@@ -85,7 +85,7 @@ def availability(x):
     return x.get("availability")=="advertised_available" and x.get("availability_evidence")=="seller_page" and fresh(x.get("availability_checked"))
 
 def eligible(x):
-    return x.get("individual") is True and current_price(x) and x.get("layout",{}).get("status")=="match" and x.get("availability")!="unavailable" and x.get("indexed_status")!="unavailable" and "369533" not in x.get("url","")
+    return x.get("individual") is True and current_price(x) and x.get("layout",{}).get("status")=="match" and x.get("availability")!="unavailable" and x.get("indexed_status")!="unavailable" and not re.search(r"generalrv\.com/.*-369533(?:[/?#]|$)",x.get("url",""),re.I)
 
 def build_gallery(x,catalog):
     yr=re.search(r"\b(?:19|20)\d{2}\b",x.get("title",""))
@@ -102,14 +102,31 @@ def build_gallery(x,catalog):
         # Search-generated descriptions alone cannot prove identity or photo category.
         if indexed.get("url") and indexed.get("source") and indexed["source"]!=indexed["url"]:
             options.append((indexed["url"],indexed["source"],"reference",False))
+        # Search for photos on pages identifying this exact model and year.
+        entry=catalog.get(identity,{})
+        for source in list(dict.fromkeys([x["url"]]+entry.get("source_pages",[])))[:6]:
+            html=page(source)
+            if not html: continue
+            p=Metadata();p.feed(html)
+            if not exact_identity(x," ".join(p.page_title)): continue
+            typed=typed_images(html,source,x)
+            origin="seller" if source==x["url"] else "reference"
+            if typed.get(kind): options.append((typed[kind],source,origin,False))
+            # A search description must agree with the model/year and the image
+            # must appear on an independently identifiable model page.
+            for hit in entry.get("image_candidates",{}).get(kind,[])[:6]:
+                u=hit.get("url","")
+                if not exact_identity(x,hit.get("description","")): continue
+                if any(normalized_url(urljoin(source,src))==normalized_url(u) for _,src in p.images):
+                    options.append((u,source,origin,True))
         for url,source,origin,reviewed in options:
             if not isinstance(url,str) or not isinstance(source,str): continue
-            if origin=="seller":
+            if reviewed:
+                if not corroborated(x,url,source,kind): continue
+            elif origin=="seller":
                 html=page(source)
                 # Reclassify using current seller markup; never trust a stale typed image.
                 if not html or typed_images(html,source,x).get(kind)!=url: continue
-            elif reviewed:
-                if not corroborated(x,url,source,kind): continue
             else:
                 html=page(source)
                 if not html or typed_images(html,source,x).get(kind)!=url: continue
