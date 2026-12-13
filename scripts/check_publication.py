@@ -42,6 +42,7 @@ def check(d):
     print(json.dumps({"complete":len(ready),"under_budget":len(under),"under_budget_advertised_available":len(available),"offers":[{"title":x["title"],"price":x["price"],"status":x.get("availability"),"url":x["url"]} for x in under]},indent=2))
     if os.getenv("REQUIRE_REAL_MATCH")=="1":
         assert under,"No actual under-budget listing with verified price, layout and all three photos. Do not deploy."
+        assert available,"No complete under-budget listing with advertised availability. Do not deploy."
     return ready
 if __name__=="__main__":
     check(json.loads(Path("site/inventory.json").read_text()))
