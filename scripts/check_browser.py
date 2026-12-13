@@ -1,0 +1,74 @@
+"""Exercise actual dashboard JS with fixtures, then inspect the real staged inventory."""
+import json, threading, io, functools, os
+from datetime import datetime,timezone
+from pathlib import Path
+from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+from PIL import Image
+from playwright.sync_api import sync_playwright
+from check_publication import check
+STAMP=datetime.now(timezone.utc).isoformat()
+def fixture(i,price=24000,available=True):
+    url=f"https://example.com/listing/{i}"
+    gallery={k:{"url":f"https://example.com/{i}/{k}.png","source":url,"origin":"seller","checked":STAMP,"classification":"fixture","sha256":str(n+1)*64} for n,k in enumerate(("floorplan","exterior","interior"))}
+    return {"url":url,"title":f"Used 2017 Forest River Sierra 381RBOK #TEST{i}","model":"Forest River Sierra 381RBOK","snippet":"Fixture only","last_seen":STAMP,"first_seen":STAMP,"individual":True,"publish_ready":True,"layout":{"status":"match"},"price":price,"price_evidence":"seller_page","price_checked":STAMP,"availability":"advertised_available" if available else "unconfirmed","availability_evidence":"seller_page","availability_checked":STAMP,"verified_gallery":gallery}
+def image():
+    b=io.BytesIO();Image.new("RGB",(480,300),(100,150,200)).save(b,"PNG");return b.getvalue()
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args):pass
+def main():
+    data=json.loads(Path("site/inventory.json").read_text())
+    actual=check(data)
+    server=ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,directory="site"))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    address=f"http://127.0.0.1:{server.server_port}/"
+    try:
+        with sync_playwright() as p:
+            browser=p.chromium.launch(headless=True)
+            page=browser.new_page()
+            errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+            a,b,c,d,e=[fixture(i) for i in range(1,6)]
+            b["availability"]="unconfirmed"
+            c["price_evidence"]="unknown"
+            d["verified_gallery"].pop("interior")
+            e["price"]=35000
+            f=fixture(6);f["availability"]="unavailable"
+            g=fixture(7)
+            sample={"updated":STAMP,"leads":{x["url"]:x for x in (a,b,c,d,e,f,g)}}
+            page.route("**/inventory.json",lambda route:route.fulfill(json=sample))
+            page.route("https://example.com/**",lambda route:route.abort() if "/7/" in route.request.url else route.fulfill(body=image(),content_type="image/png"))
+            page.route("https://unpkg.com/**",lambda route:route.abort())
+            page.route("https://raw.githubusercontent.com/**",lambda route:route.abort())
+            page.goto(address,wait_until="domcontentloaded")
+            page.wait_for_function("document.querySelector('#cards article')!==null",timeout=20000)
+            assert page.locator("#cards article").count()==1
+            assert page.locator("#review-cards article").count()==1
+            assert page.locator("#cards article img").count()==3
+            assert "$24,000" in page.locator("#cards").inner_text()
+            assert page.locator("#cards article img").first.get_attribute("src").endswith("floorplan.png")
+            page.locator("#unconfirmed").uncheck()
+            assert page.locator("#review-section").is_hidden()
+            page.locator("#budget").uncheck()
+            assert page.locator("#cards article").count()==2
+            assert not errors,errors
+            print("Browser fixtures: complete, unconfirmed, unknown price, missing photo, broken image, sold and budget filters passed.")
+            page.close()
+            live=browser.new_page()
+            live_errors=[];live.on("pageerror",lambda e:live_errors.append(str(e)))
+            live.route("https://unpkg.com/**",lambda route:route.abort())
+            live.route("https://raw.githubusercontent.com/**",lambda route:route.abort())
+            live.goto(address,wait_until="domcontentloaded")
+            live.wait_for_function("!document.querySelector('#status').textContent.includes('Loading') && !document.querySelector('#status').textContent.includes('Checking listing images')",timeout=30000)
+            assert not live_errors,live_errors
+            assert "Inventory could not be loaded" not in live.locator("#status").inner_text()
+            cards=live.locator("#cards article, #review-cards article")
+            for i in range(cards.count()):
+                card=cards.nth(i)
+                assert card.locator("img").count()==3
+                assert "Price unverified" not in card.inner_text()
+            print("Live staged browser:",live.locator("#status").inner_text())
+            print("Live staged cards under budget:",cards.count())
+            if os.getenv("REQUIRE_REAL_MATCH")=="1":
+                assert cards.count()>0,"No actual under-budget listing survived live image loading. Do not deploy."
+            browser.close()
+    finally:server.shutdown()
+if __name__=="__main__":main()
