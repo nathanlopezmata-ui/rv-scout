@@ -346,9 +346,6 @@ def direct_evidence(html,x):
                     except (ValueError,TypeError,OverflowError): continue
                     if 5000<=v<=200000: values.add(v)
         if len(values)==1: price=values.pop()
-    # A live, identifiable dealer offer is evidence of advertised availability, not guaranteed stock.
-    if status=="unconfirmed" and price and re.search(r"\bstock\s*(?:#|number|no\.?)\s*[:#]?\s*[A-Z0-9-]+",segment,re.I) and re.search(r"\b(?:contact sales|request information|get (?:more )?info|make an offer|contact us|call (?:us|for details)|schedule (?:a )?(?:visit|tour)|get pre-qualified|send email|contact dealer|request a quote|request price)\b",body[:12000],re.I) and not re.search(r"\b(?:sale pending|sold out|no longer available|this (?:rv|unit|vehicle) (?:has been sold|is sold))\b",body[:12000],re.I):
-        status="advertised_available"
     return status,price
 
 def typed_images(html,url,x):
@@ -405,7 +402,7 @@ def rebuild():
             x["price_evidence"]="indexed" if x["price"] else "unknown"
         if x["indexed_status"]=="unavailable":
             x["availability"]="unavailable"
-        elif not fresh(x.get("availability_checked")) or x.get("availability_evidence")!="seller_page":
+        elif not fresh(x.get("availability_checked")) or x.get("availability_evidence") not in ("seller_page","seller_page_extract"):
             x["availability"]="unconfirmed"
         candidates.append(x)
     candidates.sort(key=lambda x:(not(0<(x.get("price") or 0)<30000), "356QB" not in x.get("model",""),x.get("availability_checked") or ""))
@@ -434,7 +431,7 @@ def rebuild():
             x.update(availability=status,availability_checked=NOW.isoformat(),availability_evidence="seller_page")
             if status=="unavailable": continue
             if price:
-                x.update(price=price,price_checked=NOW.isoformat(),price_evidence="seller_page")
+                x.update(price=price,price_checked=NOW.isoformat(),price_evidence="seller_page",price_method="direct")
                 history=x.setdefault("verified_history",[])
                 if not history or history[-1]["price"]!=price:
                     history.append({"date":NOW.isoformat(),"price":price})
