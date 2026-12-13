@@ -288,5 +288,140 @@ def main():
     PATH.write_text(json.dumps(d,indent=2))
     print("Individual leads:",len(candidates),"with seller previews:",sum(bool(x.get("photo")) for x in candidates),"pages attempted:",attempts)
 
+
+# Independent, source-labelled evidence. Do not confuse financing or MSRP with asking price.
+def labelled_price(text):
+    text=re.split(r"(?im)^\s*(?:[#*]+\s*)?(?:Similar Units|Shop Similar|Related listings|Example vehicle|Example STK|USED DISCLAIMER|NEW DISCLAIMER|Down payment of)\b",text,maxsplit=1)[0]
+    amount=r"\$\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,6})(?:\.\d{2})?(?![\d,])"
+    for label in [r"(?:our|sale|sales|asking|internet|dealer|selling|now|cash)\s+price",r"(?<![\w])price"]:
+        vals=set()
+        for m in re.finditer(label+r"\s*[:\-]?\s*"+amount,text,re.I):
+            before=text[max(0,m.start()-32):m.start()]
+            after=text[m.end():m.end()+15]
+            if re.search(r"(?:MSRP|retail|original|list|regular|vehicle|estimated|monthly|example|finance|payment|starting)\s*$",before,re.I) or re.match(r"\s*(?:/mo|per month|monthly)",after,re.I):
+                continue
+            v=int(m.group(1).replace(",",""))
+            if 5000<=v<=200000: vals.add(v)
+        if vals: return next(iter(vals)) if len(vals)==1 else None
+    return None
+
+def exact_identity(x,text):
+    year=re.search(r"\b(?:19|20)\d{2}\b",x.get("title",""))
+    model=x.get("model","")
+    if not year or model=="Discovery": return False
+    tokens=model.lower().split()
+    trim=tokens[-1]
+    normalized=re.sub(r"[^a-z0-9]","",text.lower())
+    return year.group() in text and trim in normalized and tokens[-2] in normalized
+
+def visible_body(html):
+    body=unescape(re.sub(r"<[^>]+>"," ",re.sub(r"<(?:script|style)\b[^>]*>.*?</(?:script|style)>"," ",html,flags=re.I|re.S)))
+    return re.sub(r"\s+"," ",body)
+
+def direct_evidence(html,x):
+    p=Metadata(); p.feed(html)
+    title=" ".join(p.page_title)
+    trim=x.get("model","").split()[-1].lower()
+    status=listing_status(html,x)
+    if status=="unavailable": return status,None
+    if not exact_identity(x,title): return "unconfirmed",None
+    body=visible_body(html)
+    m=re.search(re.escape(trim),body,re.I)
+    segment=body[m.start():m.start()+3800] if m else ""
+    segment=re.split(r"similar (?:units|rvs|inventory)|related listings|disclaimer|example vehicle",segment,flags=re.I)[0]
+    if re.search(r"\b(?:sale pending|this (?:rv|unit|vehicle|listing) (?:has been sold|is sold|is no longer available)|sold out|SOLD!)\b",segment,re.I):
+        return "unavailable",None
+    price=labelled_price(segment)
+    if price is None:
+        values=set()
+        for block in p.blocks:
+            try: obj=json.loads(block)
+            except (ValueError,TypeError): continue
+            for n in nodes(obj):
+                if not exact_identity(x,str(n.get("name",""))): continue
+                offers=n.get("offers",[])
+                for offer in offers if isinstance(offers,list) else [offers]:
+                    if not isinstance(offer,dict) or offer.get("priceCurrency")!="USD": continue
+                    try: v=int(float(str(offer.get("price","")).replace(",","")))
+                    except (ValueError,TypeError,OverflowError): continue
+                    if 5000<=v<=200000: values.add(v)
+        if len(values)==1: price=values.pop()
+    return status,price
+
+def typed_images(html,url,x):
+    p=Metadata();p.feed(html)
+    if not exact_identity(x," ".join(p.page_title)): return {}
+    trim=x["model"].split()[-1].lower()
+    out={}
+    for alt,src in p.images:
+        if trim not in re.sub(r"[^a-z0-9]","",alt.lower()): continue
+        if re.search(r"stock image|placeholder|logo",alt,re.I): continue
+        u=urljoin(url,src)
+        if urlsplit(u).scheme!="https" or not urlsplit(u).hostname: continue
+        for kind,pattern in [("floorplan",r"floor[\s-]*plan|layout|tech(?:nical)? drawing"),("exterior",r"exterior|outside|front view|rear view"),("interior",r"interior|kitchen|living room|bedroom|bunkhouse|bathroom|dinette")]:
+            if re.search(pattern,alt,re.I): out.setdefault(kind,u)
+    return out
+
+def fresh(stamp,hours=48):
+    try: return dt.timedelta(0)<=NOW-dt.datetime.fromisoformat(stamp)<=dt.timedelta(hours=hours)
+    except (ValueError,TypeError): return False
+
+def indexed_status(x):
+    s=x.get("snippet","")
+    if re.search(r"\b(?:sale pending|sold out|no longer available|this (?:rv|unit|vehicle|listing) (?:is sold|has been sold))\b",s,re.I): return "unavailable"
+    if re.search(r"\b(?:in stock|available now|currently available|available for sale)\b",s,re.I): return "indexed_available"
+    return "unconfirmed"
+
+def rebuild():
+    d=json.loads(PATH.read_text())
+    candidates=[]
+    for x in d["leads"].values():
+        x["individual"]=individual(x)
+        if not x["individual"]:
+            x["availability"]="unavailable" if re.search(r"\bSOLD\b",x.get("title",""),re.I) else "unconfirmed"
+            continue
+        x["indexed_price"]=labelled_price(x.get("snippet",""))
+        x["indexed_status"]=indexed_status(x)
+        # Preserve prior source-checked prices separately; never promote a search snippet to verified.
+        if x.get("price_evidence")!="seller_page" or not fresh(x.get("price_checked")):
+            x["price"]=x["indexed_price"] if fresh(x.get("last_seen")) else None
+            x["price_evidence"]="indexed" if x["price"] else "unknown"
+        if x["indexed_status"]=="unavailable":
+            x["availability"]="unavailable"
+        elif not fresh(x.get("availability_checked")) or x.get("availability_evidence")!="seller_page":
+            x["availability"]="unconfirmed"
+        candidates.append(x)
+    candidates.sort(key=lambda x:(not(0<(x.get("price") or 0)<30000), "356QB" not in x.get("model",""),x.get("availability_checked") or ""))
+    attempts=0
+    for x in candidates:
+        if attempts>=36: break
+        if x["indexed_status"]=="unavailable": continue
+        if x.get("verification_attempt") and fresh(x["verification_attempt"],10): continue
+        attempts+=1
+        x["verification_attempt"]=NOW.isoformat()
+        url=x.get("url","").replace("http://","https://",1) if x.get("url","").startswith("http://") else x.get("url","")
+        try:
+            if not allowed(url): continue
+            html=get(url,3_000_000)
+            status,price=direct_evidence(html,x)
+            x.update(availability=status,availability_checked=NOW.isoformat(),availability_evidence="seller_page")
+            if status=="unavailable": continue
+            if price:
+                x.update(price=price,price_checked=NOW.isoformat(),price_evidence="seller_page")
+                history=x.setdefault("verified_history",[])
+                if not history or history[-1]["price"]!=price:
+                    history.append({"date":NOW.isoformat(),"price":price})
+            else:
+                x.update(price=x.get("indexed_price") if fresh(x.get("last_seen")) else None,price_evidence="indexed" if x.get("indexed_price") and fresh(x.get("last_seen")) else "unknown")
+            gallery=photos(html,url,x.get("model",""),x.get("title",""))
+            if gallery: x.update(photos=gallery,photo=gallery[0],photo_source="Seller page metadata; may contain stock images")
+            typed=typed_images(html,url,x)
+            if typed: x.setdefault("typed_photos",{}).update(typed)
+        except urllib.error.HTTPError as e:
+            if e.code in (404,410): x.update(availability="unavailable",availability_checked=NOW.isoformat(),availability_evidence="seller_page")
+        except Exception as e: print("Verification:",type(e).__name__)
+    PATH.write_text(json.dumps(d,indent=2))
+    print("Individual leads:",len(candidates),"seller checks attempted:",attempts,"seller-priced:",sum(x.get("price_evidence")=="seller_page" for x in candidates))
+
 if __name__=="__main__":
-    main()
+    rebuild()
