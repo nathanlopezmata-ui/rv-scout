@@ -21,7 +21,7 @@ NOW = dt.datetime.now(dt.timezone.utc)
 
 def individual(x):
     t,s,u = (x.get(k,"") for k in ("title","snippet","url"))
-    if not re.search(r"\b(?:19|20)\d{2}\b",t) or re.search(r"\b(?:sold|new|rvs for sale|campers for sale|inventory|price range|floorplans|near|specifications|model info|values)\b",t,re.I):
+    if not re.search(r"\b(?:19|20)\d{2}\b",t) or re.search(r"\b(?:sold|rvs for sale|campers for sale|inventory|price range|floorplans|specifications|model info|values)\b",t,re.I) or re.search(r"\bnew\s+(?:(?:19|20)\d{2}|fifth wheel|travel trailer|destination trailer)\b",t+" "+s,re.I):
         return False
     if re.search(r"youtube\.com|/rv-research/|jdpower\.com",u,re.I) or re.search(r"(?:^|\n)\s*(?:[#* -]+\s*)?SOLD[! .]*\s*(?:\n|$)",s,re.I):
         return False
@@ -295,7 +295,7 @@ def labelled_price(text):
     amount=r"\$\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,6})(?:\.\d{2})?(?![\d,])"
     for label in [r"(?:our|sale|sales|asking|internet|dealer|selling|now|cash)\s+price",r"(?<![\w])price"]:
         vals=set()
-        for m in re.finditer(label+r"\s*[:\-]?\s*"+amount,text,re.I):
+        for m in re.finditer(label+r"\s*[:,\-]?\s*"+amount,text,re.I):
             before=text[max(0,m.start()-32):m.start()]
             after=text[m.end():m.end()+15]
             if re.search(r"(?:MSRP|retail|original|list|regular|vehicle|estimated|monthly|example|finance|payment|starting)\s*$",before,re.I) or re.match(r"\s*(?:/mo|per month|monthly)",after,re.I):
@@ -354,12 +354,12 @@ def typed_images(html,url,x):
     trim=x["model"].split()[-1].lower()
     out={}
     for alt,src in p.images:
-        if trim not in re.sub(r"[^a-z0-9]","",alt.lower()): continue
+        if trim not in re.sub(r"[^a-z0-9]","",alt.lower()) and not re.search(r"unit_tech_drawing|floor[\s_-]*plan",src,re.I): continue
         if re.search(r"stock image|placeholder|logo",alt,re.I): continue
         u=urljoin(url,src)
         if urlsplit(u).scheme!="https" or not urlsplit(u).hostname: continue
         for kind,pattern in [("floorplan",r"floor[\s-]*plan|layout|tech(?:nical)? drawing"),("exterior",r"exterior|outside|front view|rear view"),("interior",r"interior|kitchen|living room|bedroom|bunkhouse|bathroom|dinette")]:
-            if re.search(pattern,alt,re.I): out.setdefault(kind,u)
+            if re.search(pattern,alt,re.I) or (kind=="floorplan" and re.search(r"unit_tech_drawing|floor[\s_-]*plan",src,re.I)): out.setdefault(kind,u)
     return out
 
 def fresh(stamp,hours=48):
@@ -423,5 +423,15 @@ def rebuild():
     PATH.write_text(json.dumps(d,indent=2))
     print("Individual leads:",len(candidates),"seller checks attempted:",attempts,"seller-priced:",sum(x.get("price_evidence")=="seller_page" for x in candidates))
 
+def self_test():
+    assert labelled_price("Stock Number, 369533. MSRP, $38,999. Price, $34,999.") == 34999
+    assert labelled_price("MSRP $38,999. Price: $34,999.") == 34999
+    assert labelled_price("MSRP $38,999. Sale Price $29,999. $399/mo") == 29999
+    assert labelled_price("Sale Price $29,999. Sale Price $31,999.") is None
+    assert labelled_price("MSRP $38,999. Estimated payment $599/mo.") is None
+    assert indexed_status({"snippet":"Sale pending. In stock"})=="unavailable"
+    assert exact_identity({"title":"Used 2022 Forest River Salem Hemisphere 356QB","model":"Salem Hemisphere 356QB"},"2022 Salem Hemisphere 356QB interior")
+    assert not exact_identity({"title":"Used 2022 Forest River Salem Hemisphere 356QB","model":"Salem Hemisphere 356QB"},"2023 Salem Hemisphere 356QB interior")
 if __name__=="__main__":
+    self_test()
     rebuild()
