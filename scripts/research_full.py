@@ -313,6 +313,7 @@ def apply_evidence(x,parsed,method):
         x["availability_checked"]=STAMP
         x["availability_evidence"]="seller_page" if method=="direct" else "seller_page_extract"
     if parsed["availability"]=="unavailable":
+        x["availability"]="unavailable"
         x["publish_ready"]=False
         return
     if parsed["price"]:
@@ -334,7 +335,8 @@ def main():
     for x in d["leads"].values():
         x["publish_ready"]=False
         if x.get("availability")=="unavailable" or x.get("indexed_status")=="unavailable" or "369533" in x.get("url",""):continue
-        if x.get("model")=="Discovery" or not individual(x) or not identity(x,x.get("title","")):continue
+        if x.get("model")=="Discovery" or not identity(x,x.get("title","")):continue
+        if re.search(r"\b(?:rvs for sale|campers for sale|inventory|price range|floorplans|specifications|model info|values|forum)\b",x.get("title",""),re.I):continue
         if not re.search(r"\bused\b",x.get("title","")+" "+x.get("snippet",""),re.I):continue
         candidates.append(x)
     candidates.sort(key=lambda x:(x["url"] not in SEED_URLS,not(0<(x.get("price") or 0)<30000),x.get("full_page_checked",""),x.get("url","")))
@@ -348,7 +350,7 @@ def main():
     if d.get("full_extract_slot")!=slot or not d.get("full_extract_v1"):
         d["full_extract_slot"]=slot;d["full_extract_v1"]=True
         extracted.update(extract_batch(d,missing))
-    counts={"sources_requested":len(targets) if extracted else 0,"sources_extracted":len(extracted),"price_and_layout":0,"missing_images":0,"complete":0,"confirmed_complete":0,"complete_under_budget":0}
+    counts={"sources_requested":len(targets),"sources_extracted":len(extracted),"price_and_layout":0,"missing_images":0,"complete":0,"confirmed_complete":0,"complete_under_budget":0}
     for x in candidates:
         data=extracted.get(x["url"])
         if data:
@@ -356,6 +358,7 @@ def main():
             if not isinstance(raw,str):continue
             parsed=listing_sections(x,raw,data.get("title") or "")
             if parsed:
+                x["individual"]=True
                 # Never overwrite fresher direct seller evidence with an ambiguous extracted status.
                 if x.get("availability")!="unavailable":
                     apply_evidence(x,parsed,data.get("method","tavily_full_page"))
@@ -378,7 +381,7 @@ def main():
         counts["complete"]+=1
         if x.get("price",0)<30000:counts["complete_under_budget"]+=1
         if x.get("availability")=="advertised_available" and fresh(x.get("availability_checked")):counts["confirmed_complete"]+=1
-    d["quality_gate"]={"checked":STAMP,**counts,"missing_current_price":sum(x.get("price_evidence")!="seller_page" for x in candidates)}
+    d["quality_gate"]={"checked":STAMP,**counts,"sources_unresolved":max(0,counts["sources_requested"]-counts["sources_extracted"]),"missing_current_price":sum(x.get("price_evidence")!="seller_page" for x in candidates)}
     PATH.write_text(json.dumps(d,indent=2))
     print("Full-page research report:",json.dumps(d["quality_gate"]))
 
