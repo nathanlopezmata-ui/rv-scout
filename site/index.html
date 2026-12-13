@@ -19,7 +19,18 @@ article{background:#1b2935;border:1px solid #304555;border-radius:12px;padding:2
 a{color:#8bcaff}
 small{color:#aebfc9}
 </style>
-</head>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIINfQ3ynHTmRuZypq4z0R/BH/hE1CTYvTg=" crossorigin="">
+<style>
+.map-panel{background:#1b2935;border:1px solid #304555;border-radius:12px;margin-top:20px;padding:16px}
+.map-panel h2{margin-top:0}
+#rv-map{height:clamp(300px,53vh,540px);border-radius:8px;background:#243743;z-index:0}
+.map-note{font-size:13px;color:#aebfc9;margin:10px 0}
+.leaflet-popup-content{color:#13242c;max-height:240px;overflow:auto}
+.leaflet-popup-content a{color:#145b95}
+.location{color:#b6e3ff;font-weight:bold}
+#cards article{scroll-margin-top:15px}
+button.map-button{background:#233543;color:#edf3f8;border:1px solid #456;border-radius:8px;padding:8px 12px;cursor:pointer}
+</style></head>
 <body>
 <header>
 <h1>RV Scout</h1>
@@ -36,14 +47,153 @@ small{color:#aebfc9}
 <option value="priority">Pinned models first</option>
 <option value="price">Lowest price</option>
 <option value="recent">Recently observed</option>
+<option value="distance">Nearest to Woods Hole</option>
 </select>
 <label><input type="checkbox" id="budget" checked> Under $30,000</label>
 </div>
+<section class="map-panel">
+<h2>Nationwide RV map</h2>
+<p class="map-note">Green = priced below $30,000 · blue = other or price unknown · orange = Woods Hole ferry terminal. Locations are approximate city centers, not confirmed dealer addresses.</p>
+<div id="rv-map" role="region" aria-label="Map of RV search leads"></div>
+<p id="map-status" class="map-note" aria-live="polite">Loading map and city coordinates…</p>
+<button class="map-button" id="map-fit" type="button">Fit visible listings</button>
+<p class="map-note">Only individual listings with an identifiable city/state are mapped. Distance is straight-line mileage, not driving distance or a shipping quote. City coordinates: <a href="https://github.com/kelvins/US-Cities-Database" target="_blank" rel="noopener noreferrer">U.S. Cities Database (MIT)</a>.</p>
+</section>
 <div id="cards"></div>
 </main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 let leads=[];
 const $=id=>document.getElementById(id);
+
+const ferry=[41.5241,-70.6715];
+let cityIndex=new Map(), stateNames=new Map(), map=null, pins=null, mapReady=false, cityReady=false, cityError=false, visible=[];
+const clean=s=>s.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[.'’]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const csvLine=s=>(s.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)||[]).map(v=>v.replace(/,$/,"").replace(/^"|"$/g,"").replace(/""/g,'"'));
+function parseCities(csv){
+    const idx=new Map(), states=new Map();
+    for(const row of csv.split(/\r?\n/).slice(1)){
+        if(!row.trim())continue;
+        const [id,code,state,city,county,lat,lon]=csvLine(row);
+        if(!/^[A-Z]{2}$/.test(code||"")||!city||!Number.isFinite(+lat)||!Number.isFinite(+lon)||!lat||!lon)continue;
+        states.set(code,code);states.set(state,code);
+        const k=clean(city)+"|"+code, rec={city,state:code,lat:+lat,lon:+lon};
+        if(idx.has(k)){
+            const old=idx.get(k);
+            if(!old||Math.abs(old.lat-rec.lat)+Math.abs(old.lon-rec.lon)>.1)idx.set(k,null);
+        }else idx.set(k,rec);
+    }
+    return {idx,states};
+}
+function identifyLocation(x){
+    const title=x.title||"", snippet=x.snippet||"";
+    // Inventory/category pages, sold ads, and general search results are not individual RV locations.
+    if(!/\b(?:19|20)\d{2}\b/.test(title)||/\b(?:sold|rvs for sale|campers for sale|inventory|price range|floorplans|near)\b/i.test(title))return null;
+    if(x.model!=="Discovery"&&!title.toLowerCase().includes(x.model.split(" ").pop().toLowerCase()))return null;
+    if(x.model==="Discovery"&&!/\bused\b/i.test(title))return null;
+    const locate=(s)=>{
+        const results=new Map();
+        for(const [state,code] of stateNames){
+            // Abbreviations must be capitalized, to avoid matching ordinary words such as in or or.
+            const escaped=state.replace(/[.*+?^\${}()|[\]\\]/g,"\\const $=id=>document.getElementById(id);");
+            const pattern=new RegExp("\\b"+escaped+"\\b","g");
+            for(const m of s.matchAll(pattern)){
+                const before=s.slice(0,m.index).replace(/[, \t]+$/,"");
+                const words=before.match(/[A-Za-zÀ-ž.'’\-]+(?:[ \t]+[A-Za-zÀ-ž.'’\-]+){0,4}$/);
+                if(!words)continue;
+                const parts=words[0].split(/\s+/);
+                for(let j=0;j<parts.length;j++){
+                    const k=clean(parts.slice(j).join(" "))+"|"+code;
+                    if(cityIndex.has(k)){
+                        const rec=cityIndex.get(k);
+                        if(rec)results.set(k,rec);
+                        break;
+                    }
+                }
+            }
+        }
+        return [...results.values()];
+    };
+    const a=locate(title);
+    if(a.length===1)return a[0];
+    if(a.length>1)return null;
+    const lines=snippet.split(/\r?\n/).filter(line=>
+        /^\s*(?:[*#-]\s*)?(?:location\s*:|(?:used|new)\s+(?:fifth wheel|travel trailer|rv)\s+in\b)/i.test(line)
+        || /^\s*[A-Z][A-Za-z.'’ -]{1,45},?\s+[A-Z]{2}(?:\s+\d{5}(?:-\d{4})?)?\s*$/.test(line));
+    const found=new Map();
+    for(const line of lines)for(const rec of locate(line))found.set(clean(rec.city)+"|"+rec.state,rec);
+    return found.size===1?[...found.values()][0]:null;
+}
+function miles(loc){
+    const rad=x=>x*Math.PI/180;
+    const a=Math.sin(rad(loc.lat-ferry[0])/2)**2+
+       Math.cos(rad(ferry[0]))*Math.cos(rad(loc.lat))*Math.sin(rad(loc.lon-ferry[1])/2)**2;
+    return Math.round(3958.76*2*Math.asin(Math.sqrt(Math.min(1,a))));
+}
+function setLocations(){
+    for(const x of leads){
+        x.loc=cityReady?identifyLocation(x):null;
+        x.miles=x.loc?miles(x.loc):null;
+    }
+}
+function initMap(){
+    if(!window.L){$("map-status").textContent="Map library unavailable. Listing links still work.";return;}
+    map=L.map("rv-map",{scrollWheelZoom:false}).setView([39,-97],4);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+        maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(map);
+    L.circleMarker(ferry,{radius:8,color:"#a94c06",fillColor:"#ffb34a",fillOpacity:1,weight:2}).addTo(map)
+       .bindPopup("Woods Hole ferry terminal, Massachusetts");
+    pins=L.layerGroup().addTo(map);
+    mapReady=true;
+    $("map-fit").addEventListener("click",fitMap);
+}
+function fitMap(){
+    if(!mapReady)return;
+    const coords=[ferry,...visible.filter(x=>x.loc).map(x=>[x.loc.lat,x.loc.lon])];
+    if(coords.length===1)map.setView([39,-97],4);
+    else map.fitBounds(coords,{padding:[32,32],maxZoom:8});
+}
+function drawMap(list){
+    visible=list;
+    if(!mapReady)return;
+    pins.clearLayers();
+    const groups=new Map();
+    for(const x of list.filter(x=>x.loc)){
+        const k=x.loc.lat+","+x.loc.lon;
+        if(!groups.has(k))groups.set(k,[]);
+        groups.get(k).push(x);
+    }
+    for(const group of groups.values()){
+        const loc=group[0].loc;
+        const under=group.some(x=>x.price&&x.price<30000);
+        const popup=document.createElement("div");
+        const heading=document.createElement("strong");
+        heading.textContent=loc.city+", "+loc.state;
+        popup.append(heading);
+        for(const x of group){
+            const p=document.createElement("p");
+            p.textContent=x.model+" · "+(x.price?"$"+x.price.toLocaleString():"Price unknown")+" · "+x.miles+" mi from Woods Hole (straight-line)";
+            const a=document.createElement("a");a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="View listing";
+            p.append(document.createElement("br"),a);popup.append(p);
+        }
+        L.circleMarker([loc.lat,loc.lon],{radius:group.length>1?12:8,color:under?"#116f50":"#225c92",
+            fillColor:under?"#37d9a0":"#68adff",weight:2,fillOpacity:.9}).bindPopup(popup).addTo(pins);
+    }
+    const n=list.filter(x=>x.loc).length;
+    $("map-status").textContent=cityError?"City database could not load. No guessed locations are shown.":!cityReady?"Loading city coordinates…":
+      n+" of "+list.length+" visible leads mapped · "+(list.length-n)+" not mapped (location unclear or general inventory page).";
+}
+initMap();
+fetch("https://raw.githubusercontent.com/kelvins/US-Cities-Database/main/csv/us_cities.csv")
+.then(r=>{if(!r.ok)throw Error("city data");return r.text()})
+.then(csv=>{
+    const result=parseCities(csv);
+    if(result.idx.size<1000)throw Error("invalid city data");
+    cityIndex=result.idx;stateNames=result.states;cityReady=true;
+    setLocations();draw();fitMap();
+}).catch(()=>{cityError=true;drawMap(visible)});
+
 function draw(){
     const q=$("search").value.toLowerCase();
     let list=leads.filter(x=>
@@ -52,11 +202,14 @@ function draw(){
     );
     if($("sort").value==="price"){
         list.sort((a,b)=>(a.price||Infinity)-(b.price||Infinity));
+    }else if($("sort").value==="distance"){
+        list.sort((a,b)=>(a.miles??Infinity)-(b.miles??Infinity));
     }else if($("sort").value==="recent"){
         list.sort((a,b)=>b.last_seen.localeCompare(a.last_seen));
     }else{
         list.sort((a,b)=>Number(b.model.includes("356QB"))-Number(a.model.includes("356QB")));
     }
+    drawMap(list);
     $("cards").replaceChildren();
     for(const x of list){
         const card=document.createElement("article");
@@ -69,6 +222,7 @@ function draw(){
         add("h3",(x.model.includes("356QB")?"📌 ":"")+x.model);
         add("p",x.price?"$"+x.price.toLocaleString():"Price unverified","price");
         add("h4",x.title);
+        add("p",x.loc?x.loc.city+", "+x.loc.state+" · "+x.miles+" mi from Woods Hole (straight-line)":"Location not confirmed","location");
         add("p",x.snippet);
         add("small","Last observed: "+x.last_seen.slice(0,10));
         add("p","Price history: "+x.history.map(h=>"$"+h.price.toLocaleString()).join(" → "));
@@ -85,8 +239,9 @@ function draw(){
 fetch("inventory.json",{cache:"no-store"})
 .then(r=>r.json()).then(d=>{
     leads=Object.values(d.leads);
+    setLocations();
     $("status").textContent=leads.length+" search leads | Last run: "+(d.updated||"Not yet run");
-    draw();
+    draw();fitMap();
 }).catch(()=>$("status").textContent="Inventory could not be loaded.");
 ["search","sort","budget"].forEach(id=>$(id).addEventListener("input",draw));
 </script>
