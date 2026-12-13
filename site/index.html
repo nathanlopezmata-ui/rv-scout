@@ -73,7 +73,7 @@ button.map-button{background:#233543;color:#edf3f8;border:1px solid #456;border-
 </div>
 <section class="map-panel">
 <h2>Nationwide RV map</h2>
-<p class="map-note">Green = below $30,000 · blue = over budget · gray = price unknown · orange = Woods Hole ferry terminal. All are unverified search leads; pins show approximate city centers.</p>
+<p class="map-note">Green = below $30,000 · blue = over budget · gray = price unknown · orange = Woods Hole ferry terminal. Pins follow the selected filters and show approximate city centers. Unconfirmed leads appear only when enabled.</p>
 <div class="map-controls"><label>Map listings <select id="map-scope"><option value="all">All visible availability groups</option><option value="filtered" selected>Match card filters</option></select></label><button class="map-button" id="nationwide" type="button">Show whole USA</button></div>
 <div id="rv-map" role="region" aria-label="Map of RV search leads"></div>
 <p id="map-status" class="map-note" aria-live="polite">Loading map and city coordinates…</p>
@@ -263,12 +263,12 @@ function available(x){
     if(pendingConflict(x))return false;
     return x.availability==="advertised_available" && Number.isFinite(Date.parse(x.availability_checked)) && Date.now()-Date.parse(x.availability_checked)<48*3600000;
 }
-function verified(x){return available(x)&&x.price_evidence==="seller_page"&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(Date.parse(x.price_checked))&&Date.now()-Date.parse(x.price_checked)<48*3600000;}
+function verified(x){return available(x)&&x.availability_evidence==="seller_page"&&x.price_evidence==="seller_page"&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(Date.parse(x.price_checked))&&Date.now()-Date.parse(x.price_checked)<48*3600000;}
 function individual(x){
     if(x.availability==="unavailable"||pendingConflict(x))return false;
     const t=x.title||"",s=x.snippet||"",u=x.url||"";
     if(x.individual===false)return false;
-    if(!/\b(?:19|20)\d{2}\b/.test(t)||/\b(?:sold|new|rvs for sale|campers for sale|inventory|price range|floorplans|near|specifications|model info|values)\b/i.test(t)||/youtube\.com|\/rv-research\/|jdpower\.com/.test(u))return false;
+    if(!/\b(?:19|20)\d{2}\b/.test(t)||/\b(?:sold|rvs for sale|campers for sale|inventory|price range|floorplans|specifications|model info|values)\b/i.test(t)||/\bnew\s+(?:(?:19|20)\d{2}|fifth wheel|travel trailer|destination trailer)\b/i.test(t+" "+s)||/youtube\.com|\/rv-research\/|jdpower\.com/.test(u))return false;
     if(/(?:^|\n)\s*(?:[#* -]+\s*)?SOLD[! .]*\s*(?:\n|$)/i.test(s))return false;
     if(x.model!=="Discovery"&&!t.toLowerCase().includes(x.model.split(" ").pop().toLowerCase()))return false;
     if(x.model==="Discovery"&&(!/\bused\b/i.test(t+" "+s)||!/\b(?:fifth wheel|travel trailer|destination trailer)\b/i.test(t+" "+s)))return false;
