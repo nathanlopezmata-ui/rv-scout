@@ -9,7 +9,8 @@
       "price": null,
       "url": "https://rvusa.com/consignment-rvs-for-sale?attributeyes=6&make=forest+river&model=salem+hemisphere",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://bishs.com/product-forest-river-rv/salem-hemisphere-fifth-wheel": {
       "history": [],
@@ -20,7 +21,8 @@
       "price": null,
       "url": "https://bishs.com/product-forest-river-rv/salem-hemisphere-fifth-wheel",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://rvusa.com/used-forest-river-salem-hemisphere-fifth-wheel-rvs-for-sale?make=forest+river&model=salem+hemisphere&type=fifth+wheel": {
       "history": [],
@@ -31,7 +33,8 @@
       "price": null,
       "url": "https://rvusa.com/used-forest-river-salem-hemisphere-fifth-wheel-rvs-for-sale?make=forest+river&model=salem+hemisphere&type=fifth+wheel",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/listing/2024-Forest+River+Rv-Salem+Hemisphere+356QB-5040913767": {
       "history": [],
@@ -43,7 +46,9 @@
       "url": "https://www.rvtrader.com/listing/2024-Forest+River+Rv-Salem+Hemisphere+356QB-5040913767",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00"
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "unconfirmed"
     },
     "https://www.optimumrv.com/product/used-2018-forest-river-rv-salem-hemisphere-lite-356qb-2508116-5": {
       "history": [],
@@ -54,7 +59,8 @@
       "price": null,
       "url": "https://www.optimumrv.com/product/used-2018-forest-river-rv-salem-hemisphere-lite-356qb-2508116-5",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unavailable"
     },
     "https://www.rvtrader.com/Panama-City-Used-Forest-River-Salem-Hemisphere/rvs-for-sale?make=Forest+River%7C440465&model=SALEM+HEMISPHERE%7C764955084&condition=U&city=panama+city&state=Florida%7CFL": {
       "history": [],
@@ -65,7 +71,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Panama-City-Used-Forest-River-Salem-Hemisphere/rvs-for-sale?make=Forest+River%7C440465&model=SALEM+HEMISPHERE%7C764955084&condition=U&city=panama+city&state=Florida%7CFL",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://generalrv.com/rvs-for-sale/used-2022-forest-river-salem-hemisphere-356qb-369533": {
       "history": [],
@@ -77,12 +84,14 @@
       "url": "https://generalrv.com/rvs-for-sale/used-2022-forest-river-salem-hemisphere-356qb-369533",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00",
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
       "photos": [
         "https://grv-cdn.com/2026/11/30202621/P1300520-1536x864.jpg"
       ],
       "photo": "https://grv-cdn.com/2026/11/30202621/P1300520-1536x864.jpg",
-      "photo_source": "Seller page metadata; may contain stock images"
+      "photo_source": "Seller page metadata; may contain stock images",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "advertised_available"
     },
     "https://rvenvy.com/fifth-wheel-trailers/forest-river/salem-hemisphere/356qb/inventory": {
       "history": [],
@@ -93,7 +102,8 @@
       "price": null,
       "url": "https://rvenvy.com/fifth-wheel-trailers/forest-river/salem-hemisphere/356qb/inventory",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Used-Forest-River-Salem-Hemisphere/rvs-for-sale?make=Forest+River%7C440465&model=SALEM+HEMISPHERE%7C764955084&condition=U": {
       "history": [],
@@ -104,7 +114,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Used-Forest-River-Salem-Hemisphere/rvs-for-sale?make=Forest+River%7C440465&model=SALEM+HEMISPHERE%7C764955084&condition=U",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "http://www.bishs.com/product-forest-river-rv/salem-hemisphere-elite": {
       "history": [],
@@ -115,7 +126,8 @@
       "price": null,
       "url": "http://www.bishs.com/product-forest-river-rv/salem-hemisphere-elite",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Forest-River-Wildwood-Heritage-Glen-356qb/rvs-for-sale?make=Forest+River%7C440465&model=WILDWOOD+HERITAGE+GLEN%7C764955109&trim=356QB%7C55828": {
       "history": [],
@@ -126,7 +138,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Forest-River-Wildwood-Heritage-Glen-356qb/rvs-for-sale?make=Forest+River%7C440465&model=WILDWOOD+HERITAGE+GLEN%7C764955109&trim=356QB%7C55828",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://rvusa.com/forest-river-wildwood-heritage-glen-fifth-wheel-rvs-for-sale?floorplantypeyes=21&make=forest+river&model=wildwood+heritage+glen&type=fifth+wheel": {
       "history": [],
@@ -137,7 +150,8 @@
       "price": null,
       "url": "https://rvusa.com/forest-river-wildwood-heritage-glen-fifth-wheel-rvs-for-sale?floorplantypeyes=21&make=forest+river&model=wildwood+heritage+glen&type=fifth+wheel",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.bluecompassrv.com/product-forest-river-rv/wildwood-heritage-glen": {
       "history": [
@@ -153,7 +167,8 @@
       "price": 25995,
       "url": "https://www.bluecompassrv.com/product-forest-river-rv/wildwood-heritage-glen",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://rvenvy.com/inventory/2022-forest-river-wildwood-heritage-glen-356qb-2717752": {
       "history": [],
@@ -164,7 +179,8 @@
       "price": null,
       "url": "https://rvenvy.com/inventory/2022-forest-river-wildwood-heritage-glen-356qb-2717752",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://rvenvy.com/fifth-wheel-trailers/forest-river/wildwood-heritage-glen/356qb/inventory?sold=1&unit=kh71kpkjjdndvj7e8ajps2a2cx8cgz21": {
       "history": [],
@@ -175,7 +191,8 @@
       "price": null,
       "url": "https://rvenvy.com/fifth-wheel-trailers/forest-river/wildwood-heritage-glen/356qb/inventory?sold=1&unit=kh71kpkjjdndvj7e8ajps2a2cx8cgz21",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Idaho-Forest-River-Wildwood-Heritage-Glen/rvs-for-sale?make=Forest+River%7C440465&model=WILDWOOD+HERITAGE+GLEN%7C764955109&state=Idaho%7CID&dealerid=3008270": {
       "history": [],
@@ -186,7 +203,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Idaho-Forest-River-Wildwood-Heritage-Glen/rvs-for-sale?make=Forest+River%7C440465&model=WILDWOOD+HERITAGE+GLEN%7C764955109&state=Idaho%7CID&dealerid=3008270",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.optimumrv.com/oklahoma/new/fifth-wheel/2026-forest-river-wildwood-heritage-glen-356qb-for-sale-01": {
       "history": [],
@@ -197,7 +215,8 @@
       "price": null,
       "url": "https://www.optimumrv.com/oklahoma/new/fifth-wheel/2026-forest-river-wildwood-heritage-glen-356qb-for-sale-01",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.bowlingrvs.com/product-forest-river-rv/wildwood-heritage-glen": {
       "history": [],
@@ -208,7 +227,8 @@
       "price": null,
       "url": "https://www.bowlingrvs.com/product-forest-river-rv/wildwood-heritage-glen",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://generalrv.com/forest-river/wildwood-heritage-glen-fifth-wheel/356qb": {
       "history": [],
@@ -219,7 +239,8 @@
       "price": null,
       "url": "https://generalrv.com/forest-river/wildwood-heritage-glen-fifth-wheel/356qb",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://rvenvy.com/fifth-wheel-trailers/coachmen/chaparral/367bh/inventory": {
       "history": [],
@@ -230,7 +251,8 @@
       "price": null,
       "url": "https://rvenvy.com/fifth-wheel-trailers/coachmen/chaparral/367bh/inventory",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Coachmen-Chaparral-367bh/rvs-for-sale?make=Coachmen%7C2251946&model=CHAPARRAL%7C764831006&trim=367BH%7C65925": {
       "history": [],
@@ -241,7 +263,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Coachmen-Chaparral-367bh/rvs-for-sale?make=Coachmen%7C2251946&model=CHAPARRAL%7C764831006&trim=367BH%7C65925",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://rvusa.com/2026-coachmen-chaparral-367bh-fifth-wheel-4932169": {
       "history": [
@@ -258,7 +281,9 @@
       "url": "https://rvusa.com/2026-coachmen-chaparral-367bh-fifth-wheel-4932169",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00"
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "unconfirmed"
     },
     "https://bishs.com/product-coachmen-rv/chaparral-fifth-wheel": {
       "history": [],
@@ -269,7 +294,8 @@
       "price": null,
       "url": "https://bishs.com/product-coachmen-rv/chaparral-fifth-wheel",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.bishs.com/product/used-2021-coachmen-rv-chaparral-367bh-3418561-5": {
       "history": [],
@@ -280,7 +306,8 @@
       "price": null,
       "url": "https://www.bishs.com/product/used-2021-coachmen-rv-chaparral-367bh-3418561-5",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvuniverse.com/listings/palomino-puma-rvs-for-sale-in-pennsylvania?Manufacturer=PALOMINO&ModelGroup=PUMA&State=PENNSYLVANIA": {
       "history": [],
@@ -291,7 +318,8 @@
       "price": null,
       "url": "https://www.rvuniverse.com/listings/palomino-puma-rvs-for-sale-in-pennsylvania?Manufacturer=PALOMINO&ModelGroup=PUMA&State=PENNSYLVANIA",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.palaminorvsource.com/palomino-puma-rvs-for-sale?model_id=1931": {
       "history": [],
@@ -302,7 +330,8 @@
       "price": null,
       "url": "https://www.palaminorvsource.com/palomino-puma-rvs-for-sale?model_id=1931",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://bluecompassrv.com/product/used-2021-palomino-puma-39dbt-3601560-29": {
       "history": [],
@@ -314,7 +343,9 @@
       "url": "https://bluecompassrv.com/product/used-2021-palomino-puma-39dbt-3601560-29",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00"
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "unconfirmed"
     },
     "https://www.optimumrv.com/product/used-2021-palomino-puma-destination-39dbt-3510406-3": {
       "history": [],
@@ -325,7 +356,8 @@
       "price": null,
       "url": "https://www.optimumrv.com/product/used-2021-palomino-puma-destination-39dbt-3510406-3",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unavailable"
     },
     "https://www.rvtrader.com/Helena-Palomino-Puma/rvs-for-sale?make=Palomino%7C2289282&model=PUMA%7C764846889&city=helena&state=Montana%7CMT": {
       "history": [],
@@ -336,7 +368,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Helena-Palomino-Puma/rvs-for-sale?make=Palomino%7C2289282&model=PUMA%7C764846889&city=helena&state=Montana%7CMT",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvconnections.com/dothan-rv-sales?view-type=unit-list&loc_id=10&model=PUMA%7CPUMA+39DBT": {
       "history": [],
@@ -347,7 +380,8 @@
       "price": null,
       "url": "https://www.rvconnections.com/dothan-rv-sales?view-type=unit-list&loc_id=10&model=PUMA%7CPUMA+39DBT",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvusa.com/palomino-puma-rvs-for-sale-in-florida?make=palomino&model=puma": {
       "history": [],
@@ -358,7 +392,8 @@
       "price": null,
       "url": "https://www.rvusa.com/palomino-puma-rvs-for-sale-in-florida?make=palomino&model=puma",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvconnections.com/inventory/-2024-palomino-puma-39dbt-19387": {
       "history": [],
@@ -369,7 +404,8 @@
       "price": null,
       "url": "https://www.rvconnections.com/inventory/-2024-palomino-puma-39dbt-19387",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unavailable"
     },
     "https://www.rvtrader.com/Debary-Forest-River-Sierra/rvs-for-sale?make=Forest+River%7C440465&model=SIERRA%7C764837689&city=debary&state=Florida%7CFL": {
       "history": [],
@@ -380,7 +416,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Debary-Forest-River-Sierra/rvs-for-sale?make=Forest+River%7C440465&model=SIERRA%7C764837689&city=debary&state=Florida%7CFL",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Claremont-Forest-River-Sierra/rvs-for-sale?make=Forest+River%7C440465&model=SIERRA%7C764837689&city=claremont&state=North+Carolina%7CNC": {
       "history": [],
@@ -391,7 +428,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Claremont-Forest-River-Sierra/rvs-for-sale?make=Forest+River%7C440465&model=SIERRA%7C764837689&city=claremont&state=North+Carolina%7CNC",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.bluecompassrv.com/product/used-2017-forest-river-rv-sierra-381rbok-3397154-5": {
       "history": [
@@ -408,7 +446,9 @@
       "url": "https://www.bluecompassrv.com/product/used-2017-forest-river-rv-sierra-381rbok-3397154-5",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00"
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "unconfirmed"
     },
     "https://rvusa.com/used-forest-river-fifth-wheel-rvs-for-sale?floorplantypeyes=21&make=forest+river&type=fifth+wheel": {
       "history": [],
@@ -419,7 +459,8 @@
       "price": null,
       "url": "https://rvusa.com/used-forest-river-fifth-wheel-rvs-for-sale?floorplantypeyes=21&make=forest+river&type=fifth+wheel",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Keystone-Avalanche-395bh/rvs-for-sale?make=Keystone%7C2273942&model=AVALANCHE%7C764954140&trim=395BH%7C50883&zip=80302&radius=nationwide": {
       "history": [],
@@ -430,7 +471,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Keystone-Avalanche-395bh/rvs-for-sale?make=Keystone%7C2273942&model=AVALANCHE%7C764954140&trim=395BH%7C50883&zip=80302&radius=nationwide",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.campersinn.com/product-keystone-rv/avalanche-fifth-wheel-inventory": {
       "history": [],
@@ -441,7 +483,8 @@
       "price": null,
       "url": "https://www.campersinn.com/product-keystone-rv/avalanche-fifth-wheel-inventory",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.bluecompassrv.com/product/used-2018-keystone-rv-avalanche-395bh-3482730-5": {
       "history": [
@@ -454,11 +497,13 @@
       "model": "Keystone Avalanche 395BH",
       "title": "Used 2018 Keystone RV Avalanche 395BH Fifth Wheel at Blue Compass RV | Altoona, IA | #UT240983",
       "snippet": "# Used 2018 Keystone RV Avalanche 395BH\n## Blue Compass RV Altoona\nDown payment of 10% plus tax, tag, and title. Payments based on 9.99% APR for 180-month term with approved credit. \\\\Example vehicle 2024 Thor Motor Coach Geneva 22VT. Example STK# M74621, MSRP $95,429 - $20,430 Blue Compass RV discount = $74,995 Sale Price. Down payment of 10% plus tax, tag, and title. Payments based on 8.99% APR for 240-month term with approved credit. Example STK# may be located at another Blue Compass RV location. [...] Example STK#T24386, MSRP $23,054 - $7765 Blue Compass RV discount = $15,289 Sale Price. Down payment of 10% plus tax, tag, and title. Payments based on 9.99% APR for 180-month term with approved credit. \\\\Example vehicle 2024 Thor Motor Coach Geneva 22VT. Example STK# M74621, MSRP $95,429 - $20,430 Blue Compass RV discount = $74,995 Sale Price. Down payment of 10% plus tax, tag, and title. Payments based on 8.99% APR for 240-month term with approved credit. [...] \n## Thanks for Stopping By.\nPayment based on a 2026 Forest River Aurora 13 RDX, STK#T130542 at 7.99% APR for 180-month term with $3,639 down. MSRP $21,323. Sale price $13,995. Savings $7,328. All advertised prices exclude government",
-      "price": 13995,
+      "price": null,
       "url": "https://www.bluecompassrv.com/product/used-2018-keystone-rv-avalanche-395bh-3482730-5",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00"
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "unconfirmed"
     },
     "https://rvusa.com/2018-keystone-avalanche-395bh-fifth-wheel-4905630": {
       "history": [],
@@ -470,7 +515,9 @@
       "url": "https://rvusa.com/2018-keystone-avalanche-395bh-fifth-wheel-4905630",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00"
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "unconfirmed"
     },
     "https://www.bluecompassrv.com/product/used-2021-keystone-rv-avalanche-395bh-3099618-5": {
       "history": [],
@@ -482,7 +529,9 @@
       "url": "https://www.bluecompassrv.com/product/used-2021-keystone-rv-avalanche-395bh-3099618-5",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00"
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "unconfirmed"
     },
     "https://rvs.autotrader.com/rv-research/model-info/2018-keystone-avalanche-395bh-overview": {
       "history": [],
@@ -493,7 +542,8 @@
       "price": null,
       "url": "https://rvs.autotrader.com/rv-research/model-info/2018-keystone-avalanche-395bh-overview",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://rvs.autotrader.com/rv-research/model-info/2019-keystone-avalanche-395bh-overview": {
       "history": [],
@@ -504,7 +554,8 @@
       "price": null,
       "url": "https://rvs.autotrader.com/rv-research/model-info/2019-keystone-avalanche-395bh-overview",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://generalrv.com/keystone-rv/avalanche/395bh": {
       "history": [],
@@ -515,7 +566,8 @@
       "price": null,
       "url": "https://generalrv.com/keystone-rv/avalanche/395bh",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvusa.com/keystone-avalanche-fifth-wheel-rvs-for-sale?make=keystone&model=avalanche&type=fifth+wheel": {
       "history": [],
@@ -526,7 +578,8 @@
       "price": null,
       "url": "https://www.rvusa.com/keystone-avalanche-fifth-wheel-rvs-for-sale?make=keystone&model=avalanche&type=fifth+wheel",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Used-Keystone-Avalanche-395bh/rvs-for-sale?make=Keystone%7C2273942&model=AVALANCHE%7C764954140&trim=395BH%7C50883&condition=U": {
       "history": [],
@@ -537,7 +590,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Used-Keystone-Avalanche-395bh/rvs-for-sale?make=Keystone%7C2273942&model=AVALANCHE%7C764954140&trim=395BH%7C50883&condition=U",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvusa.com/heartland-milestone-fifth-wheel-rvs-for-sale?has_prices=1&make=heartland&model=milestone&type=fifth+wheel": {
       "history": [],
@@ -548,7 +602,8 @@
       "price": null,
       "url": "https://www.rvusa.com/heartland-milestone-fifth-wheel-rvs-for-sale?has_prices=1&make=heartland&model=milestone&type=fifth+wheel",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvusa.com/heartland-milestone-rvs-for-sale?make=heartland&model=milestone": {
       "history": [],
@@ -559,19 +614,27 @@
       "price": null,
       "url": "https://www.rvusa.com/heartland-milestone-rvs-for-sale?make=heartland&model=milestone",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://rv.campingworld.com/rv/2024-heartland-milestone-386bh-2576373p-concord-nc": {
-      "history": [],
+      "history": [
+        {
+          "date": "2026-12-13T23:05:17.505943+00:00",
+          "price": 51588
+        }
+      ],
       "first_seen": "2026-12-13T22:42:08.050250+00:00",
       "model": "Heartland Milestone 386BH",
       "title": "2024 Heartland Milestone 386BH - Stock #2576373P | Concord, NC | Camping World",
       "snippet": "# Used 2024 Heartland Milestone 386BH Stock #2576373P / Camping World (Concord, NC)\nCamping World\n\n(Concord, NC)\n\n6700 Bruton Smith Blvd   \nConcord, NC 28027Store DetailsGet Directions\n\n(877) 784-9173\n\nToday's Hours\n\n9:00 AM - 7:00 PM ET\n\nRV Sales\n\nOpen until 7 PM ET\n\nService\n\nClosed until 9 AM (next day) ET\n\nAccessory Store\n\nOpen until 7 PM ET\n\nEst. Payment\n\n$397/mo\n\nGet Pre-Qualified\n\nSales Price\n\n$51,588\n\nMake An Offer\n\nNo Hidden Fees. No Surprises.\n\nVehicle Price\n\n$48,574\n\nVehicle Prep\n\n$2,225\n\nDocumentation Fee\n\n$789\n\nSales Price$51,588 [...] \n\nIn Stock at Camping World (Concord, NC)\n\nOpen until 7 PM ET\n\n(877) 784-9173See Store Details\n\nHave a Trade-In?Get The Best Offer.\n\nValue My Trade\n\n### Shop Similar RVs\n\nWe would love to hear what you think!\n\n2024 Heartland Milestone 386BH Srp Concord, NC\n\n2024 Heartland Milestone 386BH Living Area-main-1 Concord, NC\n\n2024 Heartland Milestone 386BH Living Area-main-2 Concord, NC\n\n2024 Heartland Milestone 386BH Front Concord, NC [...] 2024 Heartland Milestone 386BH Campside Concord, NC\n\n2024 Heartland Milestone 386BH Off Campside Concord, NC\n\n2024 Heartland Milestone 386BH Backside Concord, NC\n\n2024 Heartland Milestone 386BH Fridge Concord, NC\n\n2024 Heartland Milestone 386BH Fridge Open Concord, NC\n\n2024 Heartland Milestone 386BH Stove Oven Concord, NC\n\n2024 Heartland Milestone 386BH Stove Oven-open Concord, NC\n\n2024 Heartland Milestone 386BH Cabinet 1 Concord, NC\n\n2024 Heartland Milestone 386BH Cabinet 2 Concord, NC",
-      "price": null,
+      "price": 51588,
       "url": "https://rv.campingworld.com/rv/2024-heartland-milestone-386bh-2576373p-concord-nc",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00"
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "unconfirmed"
     },
     "https://www.rvusa.com/heartland-milestone-fifth-wheel-rvs-for-sale?make=heartland&model=milestone&type=fifth+wheel": {
       "history": [],
@@ -582,7 +645,8 @@
       "price": null,
       "url": "https://www.rvusa.com/heartland-milestone-fifth-wheel-rvs-for-sale?make=heartland&model=milestone&type=fifth+wheel",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvusa.com/used-heartland-milestone-fifth-wheel-rvs-for-sale?condition=used&make=heartland&model=milestone&type=fifth+wheel": {
       "history": [],
@@ -593,7 +657,8 @@
       "price": null,
       "url": "https://www.rvusa.com/used-heartland-milestone-fifth-wheel-rvs-for-sale?condition=used&make=heartland&model=milestone&type=fifth+wheel",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.parkwayrvcenter.com/used-rvs-for-sale": {
       "history": [],
@@ -604,7 +669,8 @@
       "price": null,
       "url": "https://www.parkwayrvcenter.com/used-rvs-for-sale",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Tennessee-Heartland/rvs-for-sale?type=Class+A%7C198067%2CClass+C%7C198069%2CPop+Up+Camper%7C198071%2CClass+B%7C198068%2CFifth+Wheel%7C198070%2CToy+Hauler%7C139350904&make=Heartland%7C196665456&state=Tennessee%7CTN": {
       "history": [],
@@ -615,7 +681,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Tennessee-Heartland/rvs-for-sale?type=Class+A%7C198067%2CClass+C%7C198069%2CPop+Up+Camper%7C198071%2CClass+B%7C198068%2CFifth+Wheel%7C198070%2CToy+Hauler%7C139350904&make=Heartland%7C196665456&state=Tennessee%7CTN",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://rvs.autotrader.com/rv-research/model-info/2020-heartland-milestone-370flmb-overview": {
       "history": [],
@@ -626,7 +693,8 @@
       "price": null,
       "url": "https://rvs.autotrader.com/rv-research/model-info/2020-heartland-milestone-370flmb-overview",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Texas-Forest-River-Sabre-38dbq/rvs-for-sale?make=Forest+River%7C440465&model=SABRE%7C764955083&trim=38DBQ%7C64065&state=Texas%7CTX": {
       "history": [],
@@ -637,7 +705,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Texas-Forest-River-Sabre-38dbq/rvs-for-sale?make=Forest+River%7C440465&model=SABRE%7C764955083&trim=38DBQ%7C64065&state=Texas%7CTX",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/listing/2022-Forest+River-Sabre+38DBQ-5038633172": {
       "history": [],
@@ -648,7 +717,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/listing/2022-Forest+River-Sabre+38DBQ-5038633172",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Oil-City-Forest-River-Sabre-38dbq/rvs-for-sale?make=Forest+River%7C440465&model=SABRE%7C764955083&trim=38DBQ%7C64065&city=oil+city&state=Pennsylvania%7CPA": {
       "history": [],
@@ -659,7 +729,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Oil-City-Forest-River-Sabre-38dbq/rvs-for-sale?make=Forest+River%7C440465&model=SABRE%7C764955083&trim=38DBQ%7C64065&city=oil+city&state=Pennsylvania%7CPA",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Woodinville-Forest-River-Sabre-38dbq/rvs-for-sale?make=Forest+River%7C440465&model=SABRE%7C764955083&trim=38DBQ%7C64065&city=woodinville&state=Washington%7CWA": {
       "history": [],
@@ -670,7 +741,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Woodinville-Forest-River-Sabre-38dbq/rvs-for-sale?make=Forest+River%7C440465&model=SABRE%7C764955083&trim=38DBQ%7C64065&city=woodinville&state=Washington%7CWA",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/South-Chatham-Forest-River-Sabre-38dbq/rvs-for-sale?make=Forest+River%7C440465&model=SABRE%7C764955083&trim=38DBQ%7C64065&city=south+chatham&state=New+Hampshire%7CNH": {
       "history": [],
@@ -681,7 +753,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/South-Chatham-Forest-River-Sabre-38dbq/rvs-for-sale?make=Forest+River%7C440465&model=SABRE%7C764955083&trim=38DBQ%7C64065&city=south+chatham&state=New+Hampshire%7CNH",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Brooksville-Forest-River-Sabre/rvs-for-sale?make=Forest+River%7C440465&model=SABRE%7C764955083&city=brooksville&state=Florida%7CFL": {
       "history": [],
@@ -692,7 +765,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Brooksville-Forest-River-Sabre/rvs-for-sale?make=Forest+River%7C440465&model=SABRE%7C764955083&city=brooksville&state=Florida%7CFL",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Lexington-Forest-River-Sabre/rvs-for-sale?make=Forest+River%7C440465&model=SABRE%7C764955083&city=lexington&state=North+Carolina%7CNC": {
       "history": [],
@@ -703,7 +777,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Lexington-Forest-River-Sabre/rvs-for-sale?make=Forest+River%7C440465&model=SABRE%7C764955083&city=lexington&state=North+Carolina%7CNC",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/listing/2022-Forest-River-Sabre-38DBQ-5038775576": {
       "history": [],
@@ -715,19 +790,28 @@
       "url": "https://www.rvtrader.com/listing/2022-Forest-River-Sabre-38DBQ-5038775576",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00"
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "unconfirmed"
     },
     "https://rv.campingworld.com/rv/2022-forest-river-sabre-38dbq-2676080-summerfield-fl": {
-      "history": [],
+      "history": [
+        {
+          "date": "2026-12-13T23:05:17.505943+00:00",
+          "price": 38694
+        }
+      ],
       "first_seen": "2026-12-13T22:42:08.050250+00:00",
       "model": "Forest River Sabre 38DBQ",
       "title": "2022 Forest River Sabre 38DBQ - Stock #2676080 | Summerfield, FL | Camping World",
       "snippet": "# Used 2022 Forest River Sabre 38DBQ Stock #2676080 / Camping World (Summerfield, FL)\nCamping World\n\n(Summerfield, FL)\n\n14200 S Us Highway 441   \nSummerfield, FL 34491Store DetailsGet Directions\n\n(877) 878-7662\n\nToday's Hours\n\n9:00 AM - 7:00 PM ET\n\nRV Sales\n\nOpen until 7 PM ET\n\nService\n\nClosed until 9 AM (next day) ET\n\nAccessory Store\n\nOpen until 7 PM ET\n\nEst. Payment\n\n$298/mo\n\nGet Pre-Qualified\n\nSales Price\n\n$38,694\n\nMake An Offer\n\nNo Hidden Fees. No Surprises.\n\nVehicle Price\n\n$35,770\n\nVehicle Prep\n\n$2,225\n\nPre-Delivery Service Fee\n\n$699\n\nSales Price$38,694 [...] \n\nIn Stock at Camping World (Summerfield, FL)\n\nOpen until 7 PM ET\n\n(877) 878-7662See Store Details\n\nHave a Trade-In?Get The Best Offer.\n\nValue My Trade\n\n### Shop Similar RVs\n\nWe would love to hear what you think!\n\n2022 Forest River Sabre 38DBQ Product Floorplan Image Summerfield, FL\n\nFloor Plan\n\nVideo Tour\n\n1 Photos\n\nFloor Plan\n\nVideo Tour\n\n2022 Forest River Sabre 38DBQ Product Floorplan Image Summerfield, FL",
-      "price": null,
+      "price": 38694,
       "url": "https://rv.campingworld.com/rv/2022-forest-river-sabre-38dbq-2676080-summerfield-fl",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00"
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "unconfirmed"
     },
     "https://www.forestriverrvsource.com/friendship-rv-inc-wisconsin-53934-d36408": {
       "history": [],
@@ -738,7 +822,8 @@
       "price": null,
       "url": "https://www.forestriverrvsource.com/friendship-rv-inc-wisconsin-53934-d36408",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://rvusa.com/2020-forest-river-sandpiper-383rblok-fifth-wheel-3883929": {
       "history": [
@@ -755,7 +840,9 @@
       "url": "https://rvusa.com/2020-forest-river-sandpiper-383rblok-fifth-wheel-3883929",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00"
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "unconfirmed"
     },
     "https://www.optimumrv.com/product/used-2018-forest-river-rv-sandpiper-383rblok-2838208-5": {
       "history": [],
@@ -766,7 +853,8 @@
       "price": null,
       "url": "https://www.optimumrv.com/product/used-2018-forest-river-rv-sandpiper-383rblok-2838208-5",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unavailable"
     },
     "https://rvusa.com/2018-forest-river-sandpiper-383rblok-fifth-wheel-4784053": {
       "history": [],
@@ -778,7 +866,9 @@
       "url": "https://rvusa.com/2018-forest-river-sandpiper-383rblok-fifth-wheel-4784053",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00"
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "unconfirmed"
     },
     "https://mhsrv.com/2020-forest-river-383rblok-2-full-bath-bunk-model-used-fifth-wheel-tx-i2753613": {
       "history": [
@@ -795,7 +885,7 @@
       "url": "https://mhsrv.com/2020-forest-river-383rblok-2-full-bath-bunk-model-used-fifth-wheel-tx-i2753613",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00",
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
       "photos": [
         "https://d17qgzvii7d4wm.cloudfront.net/s3/img.rv/2321/i/2753613/o/1_2321_2753613_111548795.jpg",
         "https://d17qgzvii7d4wm.cloudfront.net/s3/img.rv/2321/i/2753613/o/1_2321_2753613_111548796.jpg",
@@ -807,7 +897,9 @@
         "https://d17qgzvii7d4wm.cloudfront.net/s3/img.rv/2321/i/2753613/o/1_2321_2753613_111548804.jpg"
       ],
       "photo": "https://d17qgzvii7d4wm.cloudfront.net/s3/img.rv/2321/i/2753613/o/1_2321_2753613_111548795.jpg",
-      "photo_source": "Seller page metadata; may contain stock images"
+      "photo_source": "Seller page metadata; may contain stock images",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "unavailable"
     },
     "https://www.buddysrv.com": {
       "history": [],
@@ -818,7 +910,8 @@
       "price": null,
       "url": "https://www.buddysrv.com",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.jdpower.com/rvs/2017/sandpiper-by-forest-river/m-383rblok/6568656/values": {
       "history": [],
@@ -829,7 +922,8 @@
       "price": null,
       "url": "https://www.jdpower.com/rvs/2017/sandpiper-by-forest-river/m-383rblok/6568656/values",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://rvusa.com/2017-keystone-avalanche-300re-fifth-wheel-4714104": {
       "history": [],
@@ -840,7 +934,8 @@
       "price": null,
       "url": "https://rvusa.com/2017-keystone-avalanche-300re-fifth-wheel-4714104",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Canyon-Lake-Used-Keystone-Avalanche/rvs-for-sale?make=Keystone%7C2273942&model=AVALANCHE%7C764954140&condition=U&city=canyon+lake&state=Texas%7CTX": {
       "history": [],
@@ -851,7 +946,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Canyon-Lake-Used-Keystone-Avalanche/rvs-for-sale?make=Keystone%7C2273942&model=AVALANCHE%7C764954140&condition=U&city=canyon+lake&state=Texas%7CTX",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.rvtrader.com/Texas-Used-Keystone-Avalanche/rvs-for-sale?make=Keystone%7C2273942&model=AVALANCHE%7C764954140&condition=U&state=Texas%7CTX": {
       "history": [],
@@ -862,7 +958,8 @@
       "price": null,
       "url": "https://www.rvtrader.com/Texas-Used-Keystone-Avalanche/rvs-for-sale?make=Keystone%7C2273942&model=AVALANCHE%7C764954140&condition=U&state=Texas%7CTX",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://aws-test.bluecompassrv.com/product/used-2020-keystone-rv-avalanche-396bh-3567327-5": {
       "history": [],
@@ -873,7 +970,8 @@
       "price": null,
       "url": "https://aws-test.bluecompassrv.com/product/used-2020-keystone-rv-avalanche-396bh-3567327-5",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.bluecompassrv.com/product/used-2020-keystone-rv-avalanche-396bh-3406966-5": {
       "history": [],
@@ -885,7 +983,9 @@
       "url": "https://www.bluecompassrv.com/product/used-2020-keystone-rv-avalanche-396bh-3406966-5",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
       "individual": true,
-      "photo_checked": "2026-12-13T22:57:46.126484+00:00"
+      "photo_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability_checked": "2026-12-13T23:05:17.505943+00:00",
+      "availability": "unconfirmed"
     },
     "https://www.bluecompassrv.com/locations/arizona/metro/phoenix/product/fifth-wheel/used": {
       "history": [
@@ -901,7 +1001,8 @@
       "price": 29991,
       "url": "https://www.bluecompassrv.com/locations/arizona/metro/phoenix/product/fifth-wheel/used",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.campersinn.com/product/fifth-wheel/two-full-baths": {
       "history": [],
@@ -912,7 +1013,8 @@
       "price": null,
       "url": "https://www.campersinn.com/product/fifth-wheel/two-full-baths",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.oregonwestrv.com/new-used-fifthwheels-campers-for-sale-near-springfield-or": {
       "history": [
@@ -928,7 +1030,8 @@
       "price": 15000,
       "url": "https://www.oregonwestrv.com/new-used-fifthwheels-campers-for-sale-near-springfield-or",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://rvusa.com/used-fifth-wheel-rvs-for-sale?floorplantypeyes=21%7C22&type=fifth+wheel": {
       "history": [],
@@ -939,7 +1042,8 @@
       "price": null,
       "url": "https://rvusa.com/used-fifth-wheel-rvs-for-sale?floorplantypeyes=21%7C22&type=fifth+wheel",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://rvenvy.com/fifth-wheel-trailers/with/washer-dryer-prep": {
       "history": [],
@@ -950,7 +1054,8 @@
       "price": null,
       "url": "https://rvenvy.com/fifth-wheel-trailers/with/washer-dryer-prep",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.crestviewrv.com/product/fifth-wheel/used": {
       "history": [],
@@ -961,7 +1066,8 @@
       "price": null,
       "url": "https://www.crestviewrv.com/product/fifth-wheel/used",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.bluecompassrv.com/product/fifth-wheel?page=45": {
       "history": [],
@@ -972,7 +1078,8 @@
       "price": null,
       "url": "https://www.bluecompassrv.com/product/fifth-wheel?page=45",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.bluecompassrv.com/features/used/10000-30000?page=4": {
       "history": [],
@@ -983,7 +1090,8 @@
       "price": null,
       "url": "https://www.bluecompassrv.com/features/used/10000-30000?page=4",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.meyersrvsuperstores.com/product/park-model/new": {
       "history": [],
@@ -994,7 +1102,8 @@
       "price": null,
       "url": "https://www.meyersrvsuperstores.com/product/park-model/new",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.campersinn.com/product/new-2025-keystone-rv-sprinter-3900dbl-2823797-5": {
       "history": [],
@@ -1005,7 +1114,8 @@
       "price": null,
       "url": "https://www.campersinn.com/product/new-2025-keystone-rv-sprinter-3900dbl-2823797-5",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://mhsrv.com/2023-thor-motor-coach-37ds-2-full-baths-bunk-house-w--theater-seats--king-bed--o-h-loft--exterior-tv-new-class-a-tx-i3314929": {
       "history": [
@@ -1021,7 +1131,8 @@
       "price": 19999,
       "url": "https://mhsrv.com/2023-thor-motor-coach-37ds-2-full-baths-bunk-house-w--theater-seats--king-bed--o-h-loft--exterior-tv-new-class-a-tx-i3314929",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.lakelandrv.com": {
       "history": [],
@@ -1032,7 +1143,8 @@
       "price": null,
       "url": "https://www.lakelandrv.com",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     },
     "https://www.youtube.com/watch?v=J1slqFD1k2I": {
       "history": [],
@@ -1043,7 +1155,8 @@
       "price": null,
       "url": "https://www.youtube.com/watch?v=J1slqFD1k2I",
       "last_seen": "2026-12-13T22:42:08.050250+00:00",
-      "individual": false
+      "individual": false,
+      "availability": "unconfirmed"
     }
   },
   "credits": {
