@@ -9,6 +9,7 @@ import urllib.request
 import urllib.error
 import urllib.robotparser
 from html.parser import HTMLParser
+from html import unescape
 from pathlib import Path
 from urllib.parse import urlsplit, urljoin
 
@@ -31,12 +32,13 @@ def individual(x):
 
 def price_from(x):
     s=x.get("snippet","")
+    s=re.split(r"(?im)^\s*(?:[#*]+\s*)?(?:Want S.more|Similar Units|Shop Similar|Related categories|Thanks for Stopping By|Explore insurance|Offers on select|Down payment of|Example vehicle|Example STK|USED DISCLAIMER|NEW DISCLAIMER)\b",s,maxsplit=1)[0]
     if re.search(r"prices? ranging|price range|RVs from \$",s,re.I) and not re.search(r"(?:our|sale|asking) price\s*:",s,re.I):
         return None
     pat=r"\$\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,6})(?:\.\d{2})?(?![\d,])"
     for pattern in [
         r"(?:our price|sale price|asking price|now price|internet price|dealer price|selling price)\s*[:\-]?\s*"+pat,
-        r"(?m)^\s*(?:[#*]+\s*)?price\s*[:\-]?\s*"+pat+r"\s*$",
+        r"(?m)^\s*(?:[#*]+\s*)?(?:price|sales price|list price)\s*[:\-]?\s*"+pat+r"\s*$",
         r"(?m)^\s*"+pat+r"\s*$"
     ]:
         vals={int(v.replace(",","")) for v in re.findall(pattern,s,re.I) if 5000<=int(v.replace(",",""))<=200000}
@@ -99,18 +101,32 @@ class Metadata(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.meta=[]
+        self.images=[]
+        self.page_title=[]
+        self.in_title=False
         self.blocks=[]
         self.current=None
     def handle_starttag(self,tag,attrs):
         a=dict(attrs)
+        if tag=="title":
+            self.in_title=True
+        if tag=="img":
+            alt=a.get("alt","") or a.get("title","") or ""
+            for k in ("data-src","data-lazy","data-original","data-large","src"):
+                if a.get(k):
+                    self.images.append((alt,a[k]))
         if tag=="meta" and (a.get("property") or a.get("name") or "").lower() in ("og:image","og:image:secure_url","twitter:image","twitter:image:src"):
             self.meta.append(a.get("content",""))
         if tag=="script" and (a.get("type") or "").lower()=="application/ld+json":
             self.current=[]
     def handle_data(self,data):
+        if self.in_title:
+            self.page_title.append(data)
         if self.current is not None:
             self.current.append(data)
     def handle_endtag(self,tag):
+        if tag=="title":
+            self.in_title=False
         if tag=="script" and self.current is not None:
             self.blocks.append("".join(self.current))
             self.current=None
@@ -156,6 +172,9 @@ def photos(html,url,model,title):
             if not trim and (not name or name not in title.lower()):
                 continue
             found.extend(image_values(n.get("image",[])))
+    for alt,src in parser.images:
+        if trim and trim in alt.lower() and not re.search(r"floor\s*plan|logo|stock image",alt,re.I):
+            found.append(src)
     found.extend(parser.meta)
     out=[]
     for v in found:
@@ -169,12 +188,60 @@ def photos(html,url,model,title):
             out.append(src)
     return out[:8]
 
+
+def listing_status(html,x):
+    """Positive listing-level evidence only; general site navigation is not proof."""
+    p=Metadata()
+    p.feed(html)
+    title=" ".join(p.page_title)
+    trim=x.get("model","").split()[-1].lower()
+    if re.search(r"\b(?:sold|no longer available|listing removed|page not found)\b",title,re.I):
+        return "unavailable"
+    # Require a matching listing title rather than a redirected category page.
+    if x.get("model")!="Discovery" and trim not in title.lower():
+        return "unconfirmed"
+    for block in p.blocks:
+        try:
+            obj=json.loads(block)
+        except (ValueError,TypeError):
+            continue
+        for n in nodes(obj):
+            name=str(n.get("name","")).lower()
+            if not name or (x.get("model")!="Discovery" and trim not in name):
+                continue
+            if x.get("model")=="Discovery" and name not in x.get("title","").lower():
+                continue
+            offers=n.get("offers",[])
+            for offer in offers if isinstance(offers,list) else [offers]:
+                if not isinstance(offer,dict):
+                    continue
+                a=str(offer.get("availability","")).split("/")[-1].lower()
+                if a in ("soldout","outofstock","discontinued"):
+                    return "unavailable"
+                if a in ("instock","limitedavailability"):
+                    return "advertised_available"
+    # Visible listing body, before related units or legal disclaimers.
+    body=unescape(re.sub(r"<[^>]+>"," ",re.sub(r"<(?:script|style)\b[^>]*>.*?</(?:script|style)>"," ",html,flags=re.I|re.S)))
+    body=re.sub(r"\s+"," ",body)
+    m=re.search(re.escape(trim),body,re.I) if trim and x.get("model")!="Discovery" else None
+    if not m:
+        return "unconfirmed"
+    segment=body[m.start():m.start()+3500]
+    segment=re.split(r"similar (?:units|rvs|inventory)|related listings|disclaimer|example vehicle",segment,flags=re.I)[0]
+    if re.search(r"\b(?:this (?:rv|unit|vehicle|listing) (?:has been sold|is sold|is no longer available)|sale pending|sold out|SOLD!)\b",segment,re.I):
+        return "unavailable"
+    if re.search(r"\b(?:in stock|available now|currently available|available for sale)\b",segment,re.I):
+        return "advertised_available"
+    return "unconfirmed"
+
+
 def main():
     d=json.loads(PATH.read_text())
     candidates=[]
     for x in d["leads"].values():
         x["individual"]=individual(x)
         if not x["individual"]:
+            x["availability"]="unavailable" if re.search(r"\bSOLD\b",x.get("title",""),re.I) else "unconfirmed"
             continue
         new=price_from(x)
         # Replace ambiguous range-derived values with unknown.
@@ -190,24 +257,32 @@ def main():
         prev=x.get("photo_checked")
         if prev:
             try:
-                if NOW-dt.datetime.fromisoformat(prev)<dt.timedelta(days=3 if x.get("photo") else 1):
+                if x.get("availability_checked") and NOW-dt.datetime.fromisoformat(prev)<dt.timedelta(hours=10):
                     continue
             except ValueError:
                 pass
         attempts+=1
         x["photo_checked"]=NOW.isoformat()
+        x["availability_checked"]=NOW.isoformat()
+        x["availability"]="unconfirmed"
         url=x.get("url","")
         try:
             if url.startswith("http://"):
                 url="https://"+url[7:]
             if not allowed(url):
                 continue
-            html=get(url,2_000_000)
+            html=get(url,3_000_000)
+            x["availability"]=listing_status(html,x)
+            if x["availability"]=="unavailable":
+                continue
             gallery=photos(html,url,x.get("model",""),x.get("title",""))
             if gallery:
                 x["photos"]=gallery
                 x["photo"]=gallery[0]
                 x["photo_source"]="Seller page metadata; may contain stock images"
+        except urllib.error.HTTPError as e:
+            if e.code in (404,410):
+                x["availability"]="unavailable"
         except Exception:
             continue
     PATH.write_text(json.dumps(d,indent=2))
