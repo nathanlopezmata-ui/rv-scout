@@ -65,6 +65,18 @@ jobs:
           else
             echo "::warning::Could not inspect previous Pages deployment; proceeding with normal deploy."
           fi
+      - name: Build browser and iPhone icons
+        run: |
+          base64 -d scripts/rv-scout-icon.jpg.b64 > site/rv-scout-icon.jpg
+          if command -v magick >/dev/null; then
+            magick site/rv-scout-icon.jpg -resize 180x180 site/apple-touch-icon.png
+          elif command -v convert >/dev/null; then
+            convert site/rv-scout-icon.jpg -resize 180x180 site/apple-touch-icon.png
+          else
+            python3 -m pip install --quiet Pillow
+            python3 -c 'from PIL import Image; Image.open("site/rv-scout-icon.jpg").resize((180,180), Image.Resampling.LANCZOS).save("site/apple-touch-icon.png")'
+          fi
+          test -s site/apple-touch-icon.png
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
