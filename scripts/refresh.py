@@ -1,7 +1,7 @@
 import os, json, datetime, re, urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
-from enrich import labelled_price, exact_identity, individual
+from enrich import labelled_price, exact_identity, individual, layout_evidence
 
 path = Path("site/inventory.json")
 data = json.loads(path.read_text())
@@ -29,14 +29,14 @@ data["credits"].setdefault(month, 0)
 def save():
     path.write_text(json.dumps(data, indent=2))
 
-if slot in data["slots"] and data.get("verification_rebuild_v1"):
+if slot in data["slots"] and data.get("verification_layout_v2"):
     raise SystemExit(0)
-data["verification_rebuild_v1"]=True
+data["verification_layout_v2"]=True
 if slot not in data["slots"]:
     data["slots"].append(slot)
 data["slots"] = data["slots"][-70:]
 
-queries = [(m, f'used "{m}" RV individual listing stock number sale price dealer photos')
+queries = [(m, f'used "{m}" used RV under $30000 in stock sale price two full baths private bunkhouse washer dryer dealer individual listing stock number')
            for m in models]
 queries += [
     ("Discovery", "used fifth wheel two full bathrooms two bedrooms washer dryer hookups under $30000 for sale"),
@@ -117,7 +117,7 @@ save()
 catalog=data.setdefault("reference_catalog",{})
 targets={}
 for x in data["leads"].values():
-    if not individual(x) or x.get("model")=="Discovery": continue
+    if not individual(x) or x.get("model")=="Discovery" or layout_evidence(x.get("snippet",""))["status"]=="mismatch": continue
     yr=re.search(r"\b(?:19|20)\d{2}\b",x.get("title",""))
     if not yr: continue
     p=labelled_price(x.get("snippet",""))
