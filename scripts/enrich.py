@@ -1,0 +1,217 @@
+"""Collect seller-provided listing image URLs and improve price parsing."""
+import datetime as dt
+import ipaddress
+import json
+import re
+import socket
+import time
+import urllib.request
+import urllib.error
+import urllib.robotparser
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlsplit, urljoin
+
+PATH = Path("site/inventory.json")
+AGENT = "RVScout/1.0"
+ROBOTS = {}
+LAST = {}
+NOW = dt.datetime.now(dt.timezone.utc)
+
+def individual(x):
+    t,s,u = (x.get(k,"") for k in ("title","snippet","url"))
+    if not re.search(r"\b(?:19|20)\d{2}\b",t) or re.search(r"\b(?:sold|new|rvs for sale|campers for sale|inventory|price range|floorplans|near|specifications|model info|values)\b",t,re.I):
+        return False
+    if re.search(r"youtube\.com|/rv-research/|jdpower\.com",u,re.I) or re.search(r"(?:^|\n)\s*(?:[#* -]+\s*)?SOLD[! .]*\s*(?:\n|$)",s,re.I):
+        return False
+    m=x.get("model","")
+    if m=="Discovery":
+        return bool(re.search(r"\bused\b",t+" "+s,re.I) and re.search(r"\b(?:fifth wheel|travel trailer|destination trailer)\b",t+" "+s,re.I))
+    return bool(m and m.split()[-1].lower() in t.lower())
+
+def price_from(x):
+    s=x.get("snippet","")
+    if re.search(r"prices? ranging|price range|RVs from \$",s,re.I) and not re.search(r"(?:our|sale|asking) price\s*:",s,re.I):
+        return None
+    pat=r"\$\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,6})(?:\.\d{2})?(?![\d,])"
+    for pattern in [
+        r"(?:our price|sale price|asking price|now price|internet price|dealer price|selling price)\s*[:\-]?\s*"+pat,
+        r"(?m)^\s*(?:[#*]+\s*)?price\s*[:\-]?\s*"+pat+r"\s*$",
+        r"(?m)^\s*"+pat+r"\s*$"
+    ]:
+        vals={int(v.replace(",","")) for v in re.findall(pattern,s,re.I) if 5000<=int(v.replace(",",""))<=200000}
+        if vals:
+            return next(iter(vals)) if len(vals)==1 else None
+    return None
+
+def safe(url):
+    try:
+        p=urlsplit(url)
+        if p.scheme!="https" or not p.hostname or p.username or p.password or p.port not in (None,443):
+            return False
+        return all(ipaddress.ip_address(a[4][0]).is_global for a in socket.getaddrinfo(p.hostname,443,type=socket.SOCK_STREAM))
+    except (OSError,ValueError):
+        return False
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        return None
+
+OPENER=urllib.request.build_opener(NoRedirect)
+
+def get(url,limit):
+    if not safe(url):
+        raise ValueError("Not public HTTPS")
+    host=urlsplit(url).netloc
+    time.sleep(max(0,2-(time.monotonic()-LAST.get(host,0))))
+    LAST[host]=time.monotonic()
+    req=urllib.request.Request(url,headers={"User-Agent":AGENT,"Accept":"text/html,text/plain"})
+    with OPENER.open(req,timeout=8) as r:
+        return r.read(limit).decode("utf-8","replace")
+
+def allowed(url):
+    origin="https://"+urlsplit(url).netloc
+    if origin not in ROBOTS:
+        try:
+            txt=get(origin+"/robots.txt",200_000)
+            if "<html" in txt[:300].lower():
+                ROBOTS[origin]=False
+            else:
+                rp=urllib.robotparser.RobotFileParser()
+                rp.parse(txt.splitlines())
+                ROBOTS[origin]=rp
+        except urllib.error.HTTPError as e:
+            ROBOTS[origin]=e.code in (404,410)
+        except Exception:
+            ROBOTS[origin]=False
+    rule=ROBOTS[origin]
+    if isinstance(rule,bool):
+        return rule
+    delay=rule.crawl_delay(AGENT) or rule.crawl_delay("*") or 0
+    if delay>10:
+        return False
+    if delay:
+        host=urlsplit(url).netloc
+        time.sleep(max(0,delay-(time.monotonic()-LAST.get(host,0))))
+    return rule.can_fetch(AGENT,url)
+
+class Metadata(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.meta=[]
+        self.blocks=[]
+        self.current=None
+    def handle_starttag(self,tag,attrs):
+        a=dict(attrs)
+        if tag=="meta" and (a.get("property") or a.get("name") or "").lower() in ("og:image","og:image:secure_url","twitter:image","twitter:image:src"):
+            self.meta.append(a.get("content",""))
+        if tag=="script" and (a.get("type") or "").lower()=="application/ld+json":
+            self.current=[]
+    def handle_data(self,data):
+        if self.current is not None:
+            self.current.append(data)
+    def handle_endtag(self,tag):
+        if tag=="script" and self.current is not None:
+            self.blocks.append("".join(self.current))
+            self.current=None
+
+def nodes(v):
+    if isinstance(v,list):
+        for q in v:
+            yield from nodes(q)
+    elif isinstance(v,dict):
+        yield v
+        for k in ("@graph","mainEntity","item"):
+            if k in v:
+                yield from nodes(v[k])
+
+def image_values(v):
+    if isinstance(v,str):
+        yield v
+    elif isinstance(v,list):
+        for q in v:
+            yield from image_values(q)
+    elif isinstance(v,dict):
+        yield from image_values(v.get("contentUrl") or v.get("url") or "")
+
+def photos(html,url,model,title):
+    parser=Metadata()
+    parser.feed(html)
+    found=[]
+    trim=model.split()[-1].lower() if model!="Discovery" else ""
+    for block in parser.blocks:
+        try:
+            obj=json.loads(block)
+        except (ValueError,TypeError):
+            continue
+        for n in nodes(obj):
+            types=n.get("@type",[])
+            if isinstance(types,str):
+                types=[types]
+            name=str(n.get("name","")).lower()
+            if not any(t in ("Product","Vehicle","Car","MotorizedBicycle","IndividualProduct") for t in types):
+                continue
+            if trim and trim not in name:
+                continue
+            if not trim and (not name or name not in title.lower()):
+                continue
+            found.extend(image_values(n.get("image",[])))
+    found.extend(parser.meta)
+    out=[]
+    for v in found:
+        if not v:
+            continue
+        src=urljoin(url,v)
+        p=urlsplit(src)
+        if p.scheme!="https" or not p.hostname or p.username or p.password or re.search(r"(?:logo|placeholder|no[-_]?image|default[-_]?image|favicon|sprite|banner)",p.path,re.I):
+            continue
+        if src not in out:
+            out.append(src)
+    return out[:8]
+
+def main():
+    d=json.loads(PATH.read_text())
+    candidates=[]
+    for x in d["leads"].values():
+        x["individual"]=individual(x)
+        if not x["individual"]:
+            continue
+        new=price_from(x)
+        # Replace ambiguous range-derived values with unknown.
+        x["price"]=new
+        if new and (not x.get("history") or x["history"][-1]["price"]!=new):
+            x.setdefault("history",[]).append({"date":NOW.isoformat(),"price":new})
+        candidates.append(x)
+    candidates.sort(key=lambda x:(0 if x.get("price") and x["price"]<30000 else 1,0 if "356QB" in x.get("model","") else 1))
+    attempts=0
+    for x in candidates:
+        if attempts>=24:
+            break
+        prev=x.get("photo_checked")
+        if prev:
+            try:
+                if NOW-dt.datetime.fromisoformat(prev)<dt.timedelta(days=3 if x.get("photo") else 1):
+                    continue
+            except ValueError:
+                pass
+        attempts+=1
+        x["photo_checked"]=NOW.isoformat()
+        url=x.get("url","")
+        try:
+            if url.startswith("http://"):
+                url="https://"+url[7:]
+            if not allowed(url):
+                continue
+            html=get(url,2_000_000)
+            gallery=photos(html,url,x.get("model",""),x.get("title",""))
+            if gallery:
+                x["photos"]=gallery
+                x["photo"]=gallery[0]
+                x["photo_source"]="Seller page metadata; may contain stock images"
+        except Exception:
+            continue
+    PATH.write_text(json.dumps(d,indent=2))
+    print("Individual leads:",len(candidates),"with seller previews:",sum(bool(x.get("photo")) for x in candidates),"pages attempted:",attempts)
+
+if __name__=="__main__":
+    main()
