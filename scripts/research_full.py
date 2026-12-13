@@ -8,6 +8,7 @@ import os
 import re
 import urllib.request
 from pathlib import Path
+from html.parser import HTMLParser
 from urllib.parse import urlsplit, urljoin
 from PIL import Image
 from enrich import PATH, NOW, AGENT, OPENER, safe, allowed, get, Metadata, fresh, individual
@@ -83,7 +84,7 @@ def offer_price(s):
 
 def layout(s):
     s=clean(s)
-    if re.search(r"\b(?:one|single|1)\s+(?:private\s+)?bedroom\b|\b(?:one|single|1)\s+(?:full\s+)?bathroom\b|\b(?:bath and a half|1\.5 baths|half bathroom)\b",s,re.I):
+    if re.search(r"\b(?:one|single|1)\s+(?:private\s+)?bedroom\b|\b(?:bath and a half|1\.5 baths|half bathroom)\b|\b(?:no|without)\s+(?:washer|laundry)\b",s,re.I):
         return {"status":"mismatch"}
     bath=re.search(r"\b(?:two|2|dual)\s+full\s+bath(?:room)?s?\b|\b(?:second|2nd)\s+full\s+bath(?:room)?\b",s,re.I)
     bedroom=re.search(r"\b(?:front|master|primary|private)\s+(?:master\s+)?(?:bedroom|suite)\b|\b(?:two|2)\s+(?:private\s+|separate\s+)?bedrooms\b",s,re.I)
@@ -97,12 +98,12 @@ def listing_sections(x,raw,title_hint=""):
     """Require a specific used unit title and stock identifier, not an inventory page."""
     t=raw.replace("\r","")
     headings=[m for m in re.finditer(r"(?m)^#{1,4}\s+([^\n]+)",t) if identity(x,m.group(1)) and re.search(r"\bused\b",m.group(1),re.I)]
-    if not headings and not identity(x,title_hint): return None
+    if not headings and not (title_hint and identity(x,title_hint) and re.search(r"\bused\b",title_hint,re.I)): return None
     start=headings[0].start() if headings else 0
     core=t[start:start+100000]
     if not core: return None
     # Stock identifier occurs close to the listing title on a dealer offer.
-    stock=stock_from(clean(core[:14000])) or stock_from(title_hint)
+    stock=stock_from(clean(core[:14000])) or (stock_from(title_hint) if title_hint else "")
     expected=expected_stock(x)
     if not stock or (expected and stock!=expected):return None
     # Do not allow a second RV, related carousel or financing example to supply data.
@@ -145,29 +146,50 @@ def extract_batch(d,urls):
         print("Full-page extract failed:",type(e).__name__)
         return {}
 
-def source_images(x,raw,stock,returned):
+class GalleryHTML(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.items=[];self.anchor=""
+    def handle_starttag(self,tag,attrs):
+        a=dict(attrs)
+        if tag=="a":self.anchor=a.get("href","")
+        if tag!="img":return
+        alt=a.get("alt","") or a.get("title","")
+        for name in ("data-src","data-original","data-lazy","data-lazyload","data-large","data-full","data-zoom-image","data-image","data-full-src","src","srcset","data-srcset"):
+            value=a.get(name,"")
+            if value:
+                for item in value.split(",") if "srcset" in name else [value]:
+                    u=item.strip().split(" ")[0]
+                    if u:self.items.append((alt,u))
+        if self.anchor and re.search(r"\.(?:jpe?g|png|webp|avif)(?:[?#]|$)",self.anchor,re.I):self.items.append((alt,self.anchor))
+    def handle_endtag(self,tag):
+        if tag=="a":self.anchor=""
+
+def source_images(x,raw,stock,returned,source=None):
     """Keep listing-bound alt text or images inside its own gallery, not site-wide images."""
     out={}
+    source=source or x["url"]
     def add(url,alt,scope):
         if not isinstance(url,str):return
-        url=urljoin(x["url"],url)
+        url=urljoin(source,url)
         if urlsplit(url).scheme!="https" or not urlsplit(url).hostname:return
-        if re.search(r"logo|placeholder|no[-_]?image|default[-_]?image|favicon|sprite|banner|spacer|icon",urlsplit(url).path,re.I):return
+        if re.search(r"logo|placeholder|no[-_]?image|default[-_]?image|favicon|sprite|banner|spacer|icon|/white\.gif|/blank\.gif",urlsplit(url).path,re.I):return
         if scope=="numbered" and not identity(x,alt):return
         other=stock_from(alt)
-        if other and other!=stock:return
-        out.setdefault(url,{"url":url,"alt":alt,"scope":scope})
+        if other and stock and other!=stock:return
+        out.setdefault(url,{"url":url,"alt":alt,"scope":scope,"source":source})
     for m in re.finditer(r"!\[([^\]]*)\]\((https?://[^)\s]+)(?:\s+[^)]*)?\)",raw):
         alt,u=m.groups()
         if identity(x,alt):add(u,alt,"numbered")
         elif "unit_tech_drawing" in u and re.search(r"floor\s*plan",alt,re.I):add(u,alt,"floorplan")
     # Exact listing HTML can expose galleries omitted by Markdown conversion.
     try:
-        if allowed(x["url"]):
-            html=get(x["url"],3_000_000)
+        if allowed(source):
+            html=get(source,3_000_000)
             p=Metadata();p.feed(html)
             if identity(x," ".join(p.page_title)):
-                for alt,u in p.images:
+                g=GalleryHTML();g.feed(html)
+                for alt,u in g.items+p.images:
                     if identity(x,alt):add(u,alt,"numbered")
                     elif "unit_tech_drawing" in u and re.search(r"floor\s*plan",alt,re.I):add(u,alt,"floorplan")
     except Exception:
@@ -235,7 +257,7 @@ def classify(pictures):
         print("Photo classifier unavailable:",type(e).__name__)
         return [("other",0)]*len(pictures)
 
-def gallery(x,candidates):
+def gallery(x,candidates,catalog=None):
     year=re.search(r"\b(?:19|20)\d{2}\b",x["title"])
     if not year:return {}
     identity_key=year.group()+"|"+x["model"]
@@ -251,16 +273,29 @@ def gallery(x,candidates):
     unlabelled=[]
     for q in candidates:
         u,a=q["url"],q["alt"]
+        src=q.get("source",x["url"]);origin="seller" if src==x["url"] else "reference"
         kind="floorplan" if re.search(r"floor[\s_-]*plan|unit_tech_drawing",a+" "+u,re.I) else "interior" if re.search(r"interior|living.area|kitchen area|bedroom|bunkhouse|dinette",a,re.I) else "exterior" if re.search(r"exterior|campside|front view|rear view|\bfront\b|\bbackside\b",a,re.I) else None
-        if kind and kind not in result:accept(kind,u,x["url"],"seller","explicit source label",image_bytes(u))
-        elif not kind:unlabelled.append(u)
+        if kind and kind not in result:accept(kind,u,src,origin,"explicit source label",image_bytes(u))
+        elif not kind:unlabelled.append((u,src,origin))
     # Numbered photos are classified by image content, never assumed to be exterior/interior.
     for start in range(0,min(len(unlabelled),18),6):
         if all(k in result for k in KINDS):break
-        valid=[(u,image_bytes(u)) for u in unlabelled[start:start+6]]
-        valid=[(u,v) for u,v in valid if v]
-        for (u,v),(kind,score) in zip(valid,classify([v[0] for _,v in valid])):
-            accept(kind,u,x["url"],"seller","visual category model",v,score)
+        valid=[(u,src,origin,image_bytes(u)) for u,src,origin in unlabelled[start:start+6]]
+        valid=[(u,src,origin,v) for u,src,origin,v in valid if v]
+        for (u,src,origin,v),(kind,score) in zip(valid,classify([v[0] for _,_,_,v in valid])):
+            accept(kind,u,src,origin,"visual category model",v,score)
+    # Same-year model references come from exact-identity pages, never the listing of another trim.
+    if catalog and not all(k in result for k in KINDS):
+        entry=catalog.get(identity_key,{})
+        for src in entry.get("source_pages",[])[:3]:
+            if src==x["url"]:continue
+            extra=source_images(x,"","",[],source=src)
+            if not extra:continue
+            ref=gallery(x,extra,None)
+            for kind,item in ref.items():
+                if kind not in result:
+                    accept(kind,item["url"],item["source"],"reference",item["classification"],image_bytes(item["url"]),item.get("classification_confidence"))
+            if all(k in result for k in KINDS):break
     # Use previously reviewed exact-year examples only for missing categories.
     for kind,(u,source) in REVIEWED.get(identity_key,{}).items():
         if kind not in result:accept(kind,u,source,"reference","manually reviewed exact model/year",image_bytes(u))
@@ -272,18 +307,22 @@ def apply_evidence(x,parsed,method):
     x["stock_number"]=parsed["stock"]
     x["layout"]=parsed["layout"]
     x["layout_source"]=x["url"]
-    x["availability"]=parsed["availability"]
-    x["availability_checked"]=STAMP
-    x["availability_evidence"]="seller_page" if method=="direct" else "seller_page_extract"
+    direct_fresh=x.get("availability_evidence")=="seller_page" and fresh(x.get("availability_checked"),1)
+    if not (direct_fresh and parsed["availability"]=="unconfirmed"):
+        x["availability"]=parsed["availability"]
+        x["availability_checked"]=STAMP
+        x["availability_evidence"]="seller_page" if method=="direct" else "seller_page_extract"
     if parsed["availability"]=="unavailable":
         x["publish_ready"]=False
         return
     if parsed["price"]:
+        if x.get("price_evidence")=="seller_page" and x.get("price_method") not in ("tavily_full_page","tavily_search_full") and fresh(x.get("price_checked"),1) and x.get("price")!=parsed["price"]:
+            x["price_evidence"]="conflict";x["price_conflict"]=[x.get("price"),parsed["price"]];return
         x.update(price=parsed["price"],price_evidence="seller_page",price_method=method,price_checked=STAMP,price_quote=parsed["price_quote"])
         history=x.setdefault("verified_history",[])
         if not history or history[-1]["price"]!=x["price"]:
             history.append({"date":STAMP,"price":x["price"],"source":x["url"],"method":method})
-    else:
+    elif not (x.get("price_evidence")=="seller_page" and fresh(x.get("price_checked"),1)):
         x["price"]=None;x["price_evidence"]="unknown"
 
 def main():
@@ -302,21 +341,24 @@ def main():
     # 15 URLs / batch costs at most 3 reserved credits. Avoid repeatedly querying on code-only pushes.
     slot=NOW.strftime("%Y-%m-%d")+str(NOW.hour//12)
     targets=[x for x in candidates if not fresh(x.get("full_page_checked"),10)][:15]
+    try:cached=json.loads(Path("/tmp/rv-scout-source-cache.json").read_text())
+    except (OSError,ValueError):cached={}
+    extracted={x["url"]:cached[x["url"]] for x in targets if x["url"] in cached}
+    missing=[x["url"] for x in targets if x["url"] not in extracted or x["url"] in SEED_URLS]
     if d.get("full_extract_slot")!=slot or not d.get("full_extract_v1"):
         d["full_extract_slot"]=slot;d["full_extract_v1"]=True
-        extracted=extract_batch(d,[x["url"] for x in targets])
-    else:extracted={}
+        extracted.update(extract_batch(d,missing))
     counts={"sources_requested":len(targets) if extracted else 0,"sources_extracted":len(extracted),"price_and_layout":0,"missing_images":0,"complete":0,"confirmed_complete":0,"complete_under_budget":0}
     for x in candidates:
         data=extracted.get(x["url"])
         if data:
             raw=data.get("raw_content") or ""
             if not isinstance(raw,str):continue
-            parsed=listing_sections(x,raw,data.get("title") or x["title"])
+            parsed=listing_sections(x,raw,data.get("title") or "")
             if parsed:
                 # Never overwrite fresher direct seller evidence with an ambiguous extracted status.
                 if x.get("availability")!="unavailable":
-                    apply_evidence(x,parsed,"tavily_full_page")
+                    apply_evidence(x,parsed,data.get("method","tavily_full_page"))
                     if parsed["availability"]=="unavailable":continue
                     if parsed["price"] and parsed["layout"]["status"]=="match":
                         x["gallery_candidates"]=source_images(x,parsed["core"],parsed["stock"],data.get("images"))
@@ -328,7 +370,7 @@ def main():
         # Existing typed seller images remain useful if their exact source is checked.
         if not source:
             source=source_images(x,"",x.get("stock_number",""),[])
-        g=gallery(x,source)
+        g=gallery(x,source,d.get("reference_catalog",{}))
         if not all(k in g for k in KINDS):
             counts["missing_images"]+=1
             continue
