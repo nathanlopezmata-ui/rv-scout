@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RV Scout</title>
+<link rel="icon" type="image/jpeg" href="rv-scout-icon.jpg?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=2">
+<meta name="apple-mobile-web-app-title" content="RV Scout">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101820;color:#edf3f8;font:16px Arial,sans-serif}
@@ -224,7 +227,9 @@ const referenceCatalog={
  interior:{url:"https://images.squarespace-cdn.com/content/v1/694af445fa52f77eebe580ab/1767743289276-10NJ5CMQ0OP7EHPASLZL/TFRV02-2022%2BSalem%2BHemisphere%2B356QB-7.JPG",source:"https://www.teshuafarmsrvs.com/rentals/2022-salem-hemisphere-356qb"}
 },
 "2017|Forest River Sierra 381RBOK":{
- floorplan:{url:"https://assets-cdn.interactcp.com/interactrv/unit_tech_drawing/unit_tech_drawing_201706270911576158452617.jpg?modified=0428202519374618",source:"https://www.bluecompassrv.com/product/used-2017-forest-river-rv-sierra-381rbok-3397154-5"}
+ floorplan:{url:"https://assets-cdn.interactcp.com/interactrv/unit_tech_drawing/unit_tech_drawing_201706270911576158452617.jpg?modified=0428202519374618",source:"https://www.hilltopcamper.com/product/used-2017-forest-river-rv-sierra-381rbok-3780478-5"},
+ exterior:{url:"https://d1gn2w3at35yty.cloudfront.net/media/unit_media/11706836/141.jpg",source:"https://berrylandcampers.com/trailers/fifth-wheel/forest-river/forest-river/sierra/N044424/overview"},
+ interior:{url:"https://assets-cdn.interactcp.com/interactrv/images/unit_photo_20160708063307440199371.JPG",source:"https://www.hilltopcamper.com/product/used-2017-forest-river-rv-sierra-381rbok-3780478-5"}
 }
 };
 function referenceGallery(x){
@@ -358,6 +363,7 @@ function draw(){
         add("p",x.loc?x.loc.city+", "+x.loc.state+" · "+x.miles+" mi from Woods Hole (straight-line)":"Location not confirmed","location");
         const details=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Seller description";details.append(summary);const description=document.createElement("p");description.textContent=x.snippet;details.append(description);card.append(details);
         add("small","Last observed: "+x.last_seen.slice(0,10));
+        if(x.availability_checked&&x.availability_evidence==="seller_page")add("small","Seller availability checked: "+x.availability_checked.slice(0,10));
         add("p","Verified price history: "+((x.verified_history||[]).map(h=>h.date.slice(0,10)+" $"+h.price.toLocaleString()).join(" → ")||"No seller-verified observations yet"));
         if((x.history||[]).length){const old=document.createElement("details"),s=document.createElement("summary"),p=document.createElement("p");s.textContent="Earlier unverified price observations";p.textContent=x.history.map(h=>h.date.slice(0,10)+" $"+h.price.toLocaleString()).join(" → ");old.append(s,p);card.append(old);}
         add("small",x.layout?.status==="match"?"Seller description supports two private sleeping rooms, two full baths and laundry prep.":x.indexed_layout?.status==="match"?"Search result supports the requested layout; not independently verified.":"Layout unverified.");
