@@ -89,8 +89,10 @@ for model, query in queries[:10]+[queries[10+(now.day+i)%5] for i in range(2)]:
             old = data["leads"].get(url, {"history": [], "first_seen": stamp})
             history = old["history"]
             # Only seller-page verified prices enter the new verified price history.
+            matched=next((m for m in models if exact_identity({"title":title,"model":m},title)),None)
+            selected=matched or (old.get("model") if model=="Discovery" and old.get("model") not in (None,"Discovery") else model)
             old.update({
-                "model": model,
+                "model": selected,
                 "title": title,
                 "snippet": snippet,
                 "indexed_price": price,
