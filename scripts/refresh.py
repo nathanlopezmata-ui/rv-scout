@@ -29,9 +29,9 @@ data["credits"].setdefault(month, 0)
 def save():
     path.write_text(json.dumps(data, indent=2))
 
-if slot in data["slots"] and data.get("verification_quality_v3"):
+if slot in data["slots"] and data.get("verification_full_v4"):
     raise SystemExit(0)
-data["verification_quality_v3"]=True
+data["verification_full_v4"]=True
 if slot not in data["slots"]:
     data["slots"].append(slot)
 data["slots"] = data["slots"][-70:]
@@ -46,7 +46,9 @@ queries += [
     ("Discovery", "used fifth wheel two full baths bunkhouse under $30000 RV dealer stock number photos")
 ]
 
-for model, query in queries[:10]+[queries[10+(now.day+i)%5] for i in range(2)]:
+source_cache={}
+model_offset=(now.day*2+now.hour//12)*6
+for model, query in [queries[(model_offset+i)%10] for i in range(6)]+[queries[10+(now.day+i)%5] for i in range(2)]:
     if data["credits"][month] >= 900:
         break
     data["credits"][month] += 1
@@ -61,7 +63,7 @@ for model, query in queries[:10]+[queries[10+(now.day+i)%5] for i in range(2)]:
                 "auto_parameters": False,
                 "max_results": 20,
                 "include_answer": False,
-                "include_raw_content": False
+                "include_raw_content": "markdown"
             }).encode(),
             headers={
                 "Authorization": "Bearer " + key,
@@ -100,6 +102,8 @@ for model, query in queries[:10]+[queries[10+(now.day+i)%5] for i in range(2)]:
                 "last_seen": stamp
             })
             data["leads"][url] = old
+            if isinstance(result.get("raw_content"),str) and result["raw_content"]:
+                source_cache[url]={"url":url,"title":title,"raw_content":result["raw_content"],"method":"tavily_search_full"}
 
     except urllib.error.HTTPError as error:
         print("Search HTTP error:", error.code)
@@ -118,6 +122,7 @@ for url,title,snippet in [
 ]:
     if url not in data["leads"]:
         data["leads"][url]={"model":"Forest River Sierra 381RBOK","title":title,"snippet":snippet,"url":url,"first_seen":stamp,"last_seen":stamp,"history":[],"availability":"unconfirmed","source_note":"Manually discovered public web copy; fresh seller verification required"}
+Path("/tmp/rv-scout-source-cache.json").write_text(json.dumps(source_cache))
 data["updated"] = stamp
 save()
 # Search separately for exact-year/model reference images. Cache by model, not listing.
