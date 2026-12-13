@@ -293,7 +293,7 @@ def main():
 def labelled_price(text):
     text=re.split(r"(?im)^\s*(?:[#*]+\s*)?(?:Similar Units|Shop Similar|Related listings|Example vehicle|Example STK|USED DISCLAIMER|NEW DISCLAIMER|Down payment of)\b",text,maxsplit=1)[0]
     amount=r"\$\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,6})(?:\.\d{2})?(?![\d,])"
-    for label in [r"(?:our|sale|sales|asking|internet|dealer|selling|now|cash)\s+price",r"(?<![\w])price"]:
+    for label in [r"(?:our|sale|sales|asking|internet|dealer|selling|now|cash)\s+price",r"(?<![\w])price",r"list\s+price"]:
         vals=set()
         for m in re.finditer(label+r"\s*[:,\-]?\s*"+amount,text,re.I):
             before=text[max(0,m.start()-32):m.start()]
@@ -372,6 +372,17 @@ def indexed_status(x):
     if re.search(r"\b(?:in stock|available now|currently available|available for sale)\b",s,re.I): return "indexed_available"
     return "unconfirmed"
 
+def layout_evidence(text):
+    # Use only unit-specific description/specs, not related models or marketing.
+    text=re.split(r"(?i)\b(?:standard features|similar units|similar rvs|related listings|disclaimer|ask the product expert)\b",text,maxsplit=1)[0]
+    if re.search(r"\b(?:one|1|single)\s+(?:full\s+)?(?:bathroom|bath)\b|\b(?:one|1|single)\s+bedroom\b|\b(?:bath and a half|one and a half baths|1\.5 baths|half bath)\b|\b(?:no|without)\s+(?:washer|laundry)",text,re.I):
+        # 'one full bath' can be the first of two; do not reject if explicit two full baths.
+        if not re.search(r"\b(?:two|2)\s+full\s+bath|\b(?:second|2nd)\s+full\s+bath",text,re.I): return {"status":"mismatch"}
+    full=bool(re.search(r"\b(?:two|2|dual)\s+full\s+bath|\b(?:second|2nd)\s+full\s+bath",text,re.I))
+    bedrooms=bool(re.search(r"\b(?:two|2)\s+(?:private\s+|separate\s+)?bedrooms\b",text,re.I) or (re.search(r"\b(?:front|master|primary|private)\s+(?:master\s+)?(?:bedroom|suite)\b",text,re.I) and re.search(r"\b(?:private|rear|separate|second|2nd)\s+(?:private\s+)?(?:bunkhouse|bunk\s*room|bedroom|suite)\b",text,re.I)))
+    laundry=bool(re.search(r"washer\s*(?:/|and|&|-)?\s*dryer\s*(?:available\s*[\|:]?\s*yes|prep|hookups?|connections?|ready)|(?:prep(?:ped)?|hookups?|space)\s+(?:for\s+)?(?:a\s+)?washer\s*(?:/|and|&|-)?\s*dryer",text,re.I))
+    return {"status":"match" if full and bedrooms and laundry else "unknown","two_full_baths":full,"two_private_rooms":bedrooms,"laundry":laundry}
+
 def rebuild():
     d=json.loads(PATH.read_text())
     candidates=[]
@@ -380,6 +391,7 @@ def rebuild():
         if not x["individual"]:
             x["availability"]="unavailable" if re.search(r"\bSOLD\b",x.get("title",""),re.I) else "unconfirmed"
             continue
+        x["indexed_layout"]=layout_evidence(x.get("snippet",""))
         x["indexed_price"]=labelled_price(x.get("snippet",""))
         x["indexed_status"]=indexed_status(x)
         # Preserve prior source-checked prices separately; never promote a search snippet to verified.
@@ -404,6 +416,12 @@ def rebuild():
             if not allowed(url): continue
             html=get(url,3_000_000)
             status,price=direct_evidence(html,x)
+            p=Metadata();p.feed(html)
+            if exact_identity(x," ".join(p.page_title)):
+                body=visible_body(html)
+                match=re.search(r"\b(?:description|specifications)\b",body,re.I)
+                x["layout"]=layout_evidence(body[match.start():match.start()+18000] if match else body[:18000])
+                x["layout_source"]=x["url"]
             x.update(availability=status,availability_checked=NOW.isoformat(),availability_evidence="seller_page")
             if status=="unavailable": continue
             if price:
@@ -433,5 +451,7 @@ def self_test():
     assert exact_identity({"title":"Used 2022 Forest River Salem Hemisphere 356QB","model":"Salem Hemisphere 356QB"},"2022 Salem Hemisphere 356QB interior")
     assert not exact_identity({"title":"Used 2022 Forest River Salem Hemisphere 356QB","model":"Salem Hemisphere 356QB"},"2023 Salem Hemisphere 356QB interior")
 if __name__=="__main__":
+    assert layout_evidence("Two full baths, front master bedroom, rear private bunkhouse, washer/dryer prep")["status"]=="match"
+    assert layout_evidence("One bedroom, one bathroom")["status"]=="mismatch"
     self_test()
     rebuild()
