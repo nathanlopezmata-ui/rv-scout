@@ -49,6 +49,22 @@ jobs:
           fi
 
       - uses: actions/configure-pages@v5
+      - name: Clear previous stuck Pages deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/pages/deployments/197a66222d313f17b74528ab65798378d8df28a2"
+          if status=$(gh api "$endpoint" --jq '.status'); then
+            echo "Previous Pages deployment status: $status"
+            case "$status" in
+              deployment_in_progress|deployment_queued|queued|in_progress|pending|syncing_files|finished_file_sync|updating_pages|purging_cdn)
+                gh api --method POST "$endpoint/cancel"
+                ;;
+              *) echo "Previous deployment is not in a recognized active state; leaving it unchanged." ;;
+            esac
+          else
+            echo "::warning::Could not inspect previous Pages deployment; proceeding with normal deploy."
+          fi
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
