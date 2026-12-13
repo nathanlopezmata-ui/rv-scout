@@ -34,11 +34,14 @@ if slot in data["slots"]:
 data["slots"].append(slot)
 data["slots"] = data["slots"][-70:]
 
-queries = [(m, f'used RV "{m}" for sale price dealer location under $30000')
+queries = [(m, f'used "{m}" RV individual listing stock number sale price dealer photos')
            for m in models]
 queries += [
     ("Discovery", "used fifth wheel two full bathrooms two bedrooms washer dryer hookups under $30000 for sale"),
-    ("Discovery", "used RV two full baths loft laundry prep under $30000 dealer")
+    ("Discovery", "used RV two full baths loft laundry prep under $30000 dealer"),
+    ("Discovery", "used fifth wheel two full bathrooms private bunkhouse washer dryer prep individual RV listing stock price"),
+    ("Discovery", "used destination trailer two full bathrooms two bedrooms washer dryer hookups individual listing"),
+    ("Discovery", "used fifth wheel two full baths bunkhouse under $30000 RV dealer stock number photos")
 ]
 
 for model, query in queries:
@@ -54,7 +57,7 @@ for model, query in queries:
                 "query": query,
                 "search_depth": "basic",
                 "auto_parameters": False,
-                "max_results": 10,
+                "max_results": 20,
                 "include_answer": False,
                 "include_raw_content": False
             }).encode(),
@@ -81,8 +84,6 @@ for model, query in queries:
                        re.findall(r"\$\s*([\d,]+)", title + " " + snippet)}
             amounts = {x for x in amounts if 5000 <= x <= 200000}
             price = next(iter(amounts)) if len(amounts) == 1 else None
-            if price and price >= 30000 and url not in data["leads"]:
-                continue
             old = data["leads"].get(url, {"history": [], "first_seen": stamp})
             history = old["history"]
             if price and (not history or history[-1]["price"] != price):
