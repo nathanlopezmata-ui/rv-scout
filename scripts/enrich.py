@@ -346,6 +346,9 @@ def direct_evidence(html,x):
                     except (ValueError,TypeError,OverflowError): continue
                     if 5000<=v<=200000: values.add(v)
         if len(values)==1: price=values.pop()
+    # A live, identifiable dealer offer is evidence of advertised availability, not guaranteed stock.
+    if status=="unconfirmed" and price and re.search(r"\bstock\s*(?:#|number|no\.?)\s*[:#]?\s*[A-Z0-9-]+",segment,re.I) and re.search(r"\b(?:contact sales|request information|get (?:more )?info|make an offer|contact us|call (?:us|for details)|schedule (?:a )?(?:visit|tour)|get pre-qualified|send email|ask the product expert)\b",body[:12000],re.I) and not re.search(r"\b(?:sale pending|sold out|no longer available|this (?:rv|unit|vehicle) (?:has been sold|is sold))\b",body[:12000],re.I):
+        status="advertised_available"
     return status,price
 
 def typed_images(html,url,x):
@@ -380,7 +383,7 @@ def layout_evidence(text):
         if not re.search(r"\b(?:two|2)\s+full\s+bath|\b(?:second|2nd)\s+full\s+bath",text,re.I): return {"status":"mismatch"}
     full=bool(re.search(r"\b(?:two|2|dual)\s+full\s+bath|\b(?:second|2nd)\s+full\s+bath",text,re.I))
     bedrooms=bool(re.search(r"\b(?:two|2)\s+(?:private\s+|separate\s+)?bedrooms\b",text,re.I) or (re.search(r"\b(?:front|master|primary|private)\s+(?:master\s+)?(?:bedroom|suite)\b",text,re.I) and re.search(r"\b(?:private|rear|separate|second|2nd)\s+(?:private\s+)?(?:bunkhouse|bunk\s*room|bedroom|suite)\b",text,re.I)))
-    laundry=bool(re.search(r"washer\s*(?:/|and|&|-)?\s*dryer\s*(?:available\s*[\|:]?\s*yes|prep|hookups?|connections?|ready)|(?:prep(?:ped)?|hookups?|space)\s+(?:for\s+)?(?:a\s+)?washer\s*(?:/|and|&|-)?\s*dryer",text,re.I))
+    laundry=bool(re.search(r"washer\s*(?:/|and|&|-)?\s*dryer\s*(?:available\s*[\|:]?\s*yes|prep|hookups?|connections?|ready)|(?:space\s+prepped|prep(?:ped)?|hookups?|space)\s+(?:for\s+)?(?:a\s+)?washer\s*(?:/|and|&|-)?\s*dryer",text,re.I))
     return {"status":"match" if full and bedrooms and laundry else "unknown","two_full_baths":full,"two_private_rooms":bedrooms,"laundry":laundry}
 
 def rebuild():
@@ -420,7 +423,11 @@ def rebuild():
             if exact_identity(x," ".join(p.page_title)):
                 body=visible_body(html)
                 match=re.search(r"\b(?:description|specifications)\b",body,re.I)
-                x["layout"]=layout_evidence(body[match.start():match.start()+18000] if match else body[:18000])
+                # Specs and description often appear after gallery and price.
+                section=body[match.start():match.start()+22000] if match else body[:22000]
+                x["layout"]=layout_evidence(section)
+                if x["layout"]["status"]=="unknown" and x.get("indexed_layout",{}).get("status")=="match":
+                    x["layout"]=layout_evidence(body[:26000])
                 x["layout_source"]=x["url"]
             x.update(availability=status,availability_checked=NOW.isoformat(),availability_evidence="seller_page")
             if status=="unavailable": continue
