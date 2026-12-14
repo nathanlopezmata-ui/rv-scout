@@ -36,7 +36,7 @@ if slot not in data["slots"]:
     data["slots"].append(slot)
 data["slots"] = data["slots"][-70:]
 
-queries = [(m, f'used "{m}" used RV at or below $35000 in stock sale price two full baths private bunkhouse washer dryer dealer individual listing stock number')
+queries = [(m, f'used "{m}" RV for sale dealer asking price')
            for m in models]
 queries += [
     ("Discovery", "used fifth wheel two full bathrooms two bedrooms washer dryer hookups under $35000 for sale"),
