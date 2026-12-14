@@ -339,7 +339,7 @@ def main():
         if re.search(r"\b(?:rvs for sale|campers for sale|inventory|price range|floorplans|specifications|model info|values|forum)\b",x.get("title",""),re.I):continue
         if not re.search(r"\bused\b",x.get("title","")+" "+x.get("snippet",""),re.I):continue
         candidates.append(x)
-    candidates.sort(key=lambda x:(x["url"] not in SEED_URLS,not(0<(x.get("price") or 0)<30000),x.get("full_page_checked",""),x.get("url","")))
+    candidates.sort(key=lambda x:(x["url"] not in SEED_URLS,not(0<(x.get("price") or 0)<=35000),x.get("full_page_checked",""),x.get("url","")))
     # 15 URLs / batch costs at most 3 reserved credits. Avoid repeatedly querying on code-only pushes.
     slot=NOW.strftime("%Y-%m-%d")+str(NOW.hour//12)
     targets=[x for x in candidates if not fresh(x.get("full_page_checked"),10)][:15]
@@ -368,7 +368,7 @@ def main():
         if x.get("availability")=="unavailable" or x.get("price_evidence")!="seller_page" or not fresh(x.get("price_checked")) or x.get("layout",{}).get("status")!="match":continue
         counts["price_and_layout"]+=1
         # Limit expensive visual work to within-budget offers, then a few near-budget ones.
-        if not 0<x.get("price",0)<40000:continue
+        if not 0<x.get("price",0)<=35000:continue
         source=x.get("gallery_candidates",[])
         # Existing typed seller images remain useful if their exact source is checked.
         if not source:
@@ -379,7 +379,7 @@ def main():
             continue
         x["verified_gallery"]=g;x["publish_ready"]=True
         counts["complete"]+=1
-        if x.get("price",0)<30000:counts["complete_under_budget"]+=1
+        if x.get("price",0)<=35000:counts["complete_under_budget"]+=1
         if x.get("availability")=="advertised_available" and fresh(x.get("availability_checked")):counts["confirmed_complete"]+=1
     d["quality_gate"]={"checked":STAMP,**counts,"sources_unresolved":max(0,counts["sources_requested"]-counts["sources_extracted"]),"missing_current_price":sum(x.get("price_evidence")!="seller_page" for x in candidates)}
     PATH.write_text(json.dumps(d,indent=2))
