@@ -162,3 +162,25 @@ def product_photos(x,html,stock):
             for u in image_urls(value,x["url"]):
                 result[u]={"url":u,"source":x["url"],"scope":"exact product","alt":caption}
     return list(result.values())[:30]
+
+def bound_photos(x,candidates,html,stock):
+    """Stock-free exact-year labels can only supply references."""
+    by_url={}
+    for c in candidates:
+        label=c.get("alt","")
+        if not q.identity(x,label) or len(set(re.findall(r"\b20\d\d\b",label)))!=1:continue
+        other=q.stock_from(label)
+        if other and stock and other!=stock:continue
+        by_url[c["url"]]={**c,"reference_only":not stock or other!=stock}
+    for c in product_photos(x,html,stock):
+        by_url[c["url"]]=c
+    return list(by_url.values())
+
+def reference_photos(x,src,data):
+    title=(data.get("metadata") or {}).get("title") or ""
+    if not q.identity(x,title) or len(set(re.findall(r"\b20\d\d\b",title)))!=1:return []
+    ref={**x,"url":src,"title":title}
+    raw=data.get("markdown") or ""
+    html=data.get("rawHtml") or ""
+    photos,_,_=collect(ref,raw,html,"")
+    return bound_photos(ref,photos,html,"")

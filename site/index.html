@@ -238,23 +238,9 @@ fetch("https://raw.githubusercontent.com/kelvins/US-Cities-Database/main/csv/us_
 }).catch(()=>{cityError=true;drawMap(visible)});
 
 
-let discoveredReferences={},qualityGate={},browserReady=new Set();
-const referenceCatalog={
-"2022|Salem Hemisphere 356QB":{
- floorplan:{url:"https://assets-cdn.interactcp.com/interactrv/unit_tech_drawing/unit_tech_drawing_202209130244296216510191.png?modified=0428202519374618",source:"https://www.bluecompassrv.com/product/used-2022-forest-river-rv-salem-hemisphere-356qb-3321637-5"},
- exterior:{url:"https://images.squarespace-cdn.com/content/v1/694af445fa52f77eebe580ab/1767763019440-EX8NLCRLEGC4MCDSUAF0/TFRV02-2022%2BSalem%2BHemisphere%2B356QB-1.jpg",source:"https://www.teshuafarmsrvs.com/rentals/2022-salem-hemisphere-356qb"},
- interior:{url:"https://images.squarespace-cdn.com/content/v1/694af445fa52f77eebe580ab/1767743289276-10NJ5CMQ0OP7EHPASLZL/TFRV02-2022%2BSalem%2BHemisphere%2B356QB-7.JPG",source:"https://www.teshuafarmsrvs.com/rentals/2022-salem-hemisphere-356qb"}
-},
-"2017|Forest River Sierra 381RBOK":{
- floorplan:{url:"https://assets-cdn.interactcp.com/interactrv/unit_tech_drawing/unit_tech_drawing_201706270911576158452617.jpg?modified=0428202519374618",source:"https://www.hilltopcamper.com/product/used-2017-forest-river-rv-sierra-381rbok-3780478-5"},
- exterior:{url:"https://d1gn2w3at35yty.cloudfront.net/media/unit_media/11706836/141.jpg",source:"https://berrylandcampers.com/trailers/fifth-wheel/forest-river/forest-river/sierra/N044424/overview"},
- interior:{url:"https://assets-cdn.interactcp.com/interactrv/images/unit_photo_20160708063307440199371.JPG",source:"https://www.hilltopcamper.com/product/used-2017-forest-river-rv-sierra-381rbok-3780478-5"}
-}
-};
+let qualityGate={},browserReady=new Set();
 function referenceGallery(x){
  const yr=(x.title||"").match(/\b(?:19|20)\d{2}\b/)?.[0];
- const identity=yr+"|"+x.model;
- const ref={...(discoveredReferences[identity]||{}),...(referenceCatalog[identity]||{})};
  const wrap=document.createElement("div");wrap.className="reference-gallery";
  const pair=document.createElement("div");pair.className="reference-pair";
  function tile(kind,label){
@@ -389,6 +375,14 @@ function draw(){
         add("p","Verified price history: "+((x.verified_history||[]).map(h=>h.date.slice(0,10)+" $"+h.price.toLocaleString()).join(" → ")||"No seller-verified observations yet"));
         if((x.history||[]).length){const old=document.createElement("details"),s=document.createElement("summary"),p=document.createElement("p");s.textContent="Earlier unverified price observations";p.textContent=x.history.map(h=>h.date.slice(0,10)+" $"+h.price.toLocaleString()).join(" → ");old.append(s,p);card.append(old);}
         add("small",x.layout_reference?"Seller laundry evidence and matching model-year specifications support the layout.":x.layout?.status==="match"?"Seller description supports two private sleeping rooms, two full baths and laundry prep.":x.indexed_layout?.status==="match"?"Search result supports the requested layout; not independently verified.":"Layout unverified.");
+        if(x.layout_reference){
+            const source=document.createElement("a");
+            source.href=x.layout_reference;
+            source.textContent="View exact-year layout source";
+            source.target="_blank";
+            source.rel="noopener noreferrer";
+            card.append(source,document.createElement("br"));
+        }
         const link=document.createElement("a");
         link.href=x.url;
         link.target="_blank";
@@ -406,7 +400,6 @@ function draw(){
 function checkBrowserImage(url){return new Promise(resolve=>{const img=new Image();let done=false;const finish=ok=>{if(done)return;done=true;clearTimeout(timer);resolve(ok);};const timer=setTimeout(()=>finish(false),10000);img.onload=()=>finish(img.naturalWidth>=300&&img.naturalHeight>=160);img.onerror=()=>finish(false);img.referrerPolicy="no-referrer";img.src=url;});}
 fetch("inventory.json",{cache:"no-store"})
 .then(r=>r.json()).then(async d=>{
-    discoveredReferences=d.reference_catalog||{};
     qualityGate=d.quality_gate||{};
     leads=Object.values(d.leads);
     $("status").textContent="Checking listing images…";

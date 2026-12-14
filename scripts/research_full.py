@@ -281,8 +281,8 @@ def gallery(x,candidates,catalog=None):
     unlabelled=[]
     for q in candidates:
         u,a=q["url"],q["alt"]
-        src=q.get("source",x["url"]);origin="seller" if src==x["url"] else "reference"
-        kind="floorplan" if re.search(r"floor[\s_-]*plan|unit_tech_drawing",a+" "+u,re.I) else "interior" if re.search(r"interior|living.area|kitchen area|bedroom|bunkhouse|dinette",a,re.I) else "exterior" if re.search(r"exterior|campside|front view|rear view|\bfront\b|\bbackside\b",a,re.I) else None
+        src=q.get("source",x["url"]);origin="seller" if src==x["url"] and not q.get("reference_only") else "reference"
+        kind="floorplan" if re.search(r"floor[\s_-]*plan|unit_tech_drawing",a+" "+u,re.I) else "interior" if re.search(r"interior|living.area|kitchen area|bedroom|bunkhouse|dinette",a,re.I) else "exterior" if re.search(r"exterior|campside|front view|rear view|\bbackside\b",a,re.I) else None
         if kind and kind not in result:accept(kind,u,src,origin,"explicit source label",image_bytes(u))
         elif not kind:unlabelled.append((u,src,origin))
     # Numbered photos are classified by image content, never assumed to be exterior/interior.

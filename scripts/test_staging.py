@@ -57,3 +57,12 @@ class Staging(unittest.TestCase):
         self.x.update(last_evidence_error="page_status_403",full_page_checked=q.STAMP)
         self.assertEqual(e.excluded_hosts([self.x]),{"dealer.example"})
         self.assertFalse(e.eligible(dict(self.x,url="https://www.youtube.com/watch?v=123")))
+    def test_reference_attribution(self):
+        pics=[{"alt":self.title,"url":"https://img.example/a.jpg"},{"alt":self.title+" Stock #BAD","url":"https://img.example/b.jpg"}]
+        bound=pg.bound_photos(self.x,pics,"","STK111")
+        self.assertEqual(len(bound),1)
+        with patch.object(q,"image_bytes",return_value=(None,"abc",42)),patch.object(q,"classify",return_value=[("interior",.91)]):
+            self.assertEqual(q.gallery(self.x,bound)["interior"]["origin"],"reference")
+    def test_quota_dates(self):
+        import quota
+        self.assertEqual(quota.timestamp("2026-12-01"),quota.timestamp("2026-12-01T00:00:00Z"))

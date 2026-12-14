@@ -11,6 +11,10 @@ def read(url,env):
     with urllib.request.build_opener(NoRedirect).open(request,timeout=20) as response:
         return json.load(response)
 
+def timestamp(value):
+    dt=datetime.fromisoformat(value)
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
 def usage(provider):
     if provider=="tavily":
         body=read("https://api.tavily.com/usage","TAVILY_API_KEY")
@@ -24,7 +28,7 @@ def usage(provider):
     if not start or not 0<=remaining<=total:raise ValueError("unknown period")
     used=total-remaining
     month=datetime.now(timezone.utc).replace(day=1,hour=0,minute=0,second=0,microsecond=0)
-    if datetime.fromisoformat(start)>month:
+    if timestamp(start)>month:
         history=read("https://api.firecrawl.dev/v2/team/credit-usage/historical","FIRECRAWL_API_KEY")
         if isinstance(history.get("data"),dict) and "periods" in history["data"]:
             history["periods"]=history["data"]["periods"]
@@ -33,8 +37,9 @@ def usage(provider):
         # overlaps twice rather than miss activity outside the current plan.
         prior=0
         for period in history["periods"]:
-            end=datetime.fromisoformat(period["endDate"])
-            begin=datetime.fromisoformat(period["startDate"])
+            # Include undated rows conservatively, including any lifetime bucket.
+            end=timestamp(period["endDate"]) if period.get("endDate") else datetime.now(timezone.utc)
+            begin=timestamp(period["startDate"]) if period.get("startDate") else month
             fields=("totalCredits","creditsUsed","totalCreditsUsed","credits","creditUsage","usedCredits")
             amounts=[int(period[k]) for k in fields if k in period and type(period[k]) is int]
             if not amounts:
@@ -43,7 +48,7 @@ def usage(provider):
             amount=max(amounts)
             if amount<0 or begin>end:raise ValueError("bad credit period")
             if end<month:continue
-            if begin==datetime.fromisoformat(start):used=max(used,amount)
+            if begin==timestamp(start):used=max(used,amount)
             else:prior+=amount
         used+=prior
     return used,min(850,used+remaining)

@@ -113,12 +113,11 @@ def main():
                     row["error"]="identity_or_stock_unresolved";x["last_evidence_error"]=row["error"];continue
                 if pilot.sold_badge(parsed.get("offer",""),""):
                     parsed["availability"]="unavailable"
-                candidates,attrs,structured=pg.collect(x,parsed["core"],html,parsed["stock"])
+                candidates,_,structured=pg.collect(x,parsed["core"],html,parsed["stock"])
                 statuses={str(o["availability"]).lower() for o in structured}
                 if statuses & {"soldout","outofstock","discontinued","preorder","presale"}:
                     parsed["availability"]="unavailable"
-                elif parsed["availability"]!="unavailable" and statuses & {"instock","limitedavailability"}:
-                    parsed["availability"]="advertised_available"
+
                 row.update(price=parsed["price"],layout=parsed["layout"],availability=parsed["availability"])
                 x["seller_locations"]=ep.seller_locations(parsed["offer"])
                 q.apply_evidence(x,parsed,"direct" if direct else "firecrawl_full_page")
@@ -134,6 +133,7 @@ def main():
                 entry=catalog.setdefault(ik,{})
                 entry["managed_sources"]=True
                 x.pop("layout_reference",None)
+                spec_images={}
                 if parsed["layout"]["status"]=="unknown" and parsed["layout"].get("laundry") and reference_requests<2:
                     for src in ep.reference_sources(x,catalog,d["leads"].values())[:2]:
                         if reference_requests>=2 or q.fresh(entry.setdefault("reference_attempts",{}).get(src),48):continue
@@ -142,7 +142,9 @@ def main():
                         ref,err=direct_pages.fetch(src)
                         if err:continue
                         facts=ep.reference_specs(x,ref["metadata"]["title"],ref["markdown"])
-                        if facts:entry.setdefault("specifications",{})[src]={**facts,"checked":q.STAMP}
+                        if facts:
+                            entry.setdefault("specifications",{})[src]={**facts,"checked":q.STAMP}
+                            spec_images[src]=pg.reference_photos(x,src,ref)
                 if parsed["layout"]["status"]=="unknown" and parsed["layout"].get("laundry"):
                     for src,facts in entry.get("specifications",{}).items():
                         if src==x["url"] or not q.fresh(facts["checked"],168):continue
@@ -158,8 +160,8 @@ def main():
                 q.image_bytes=lambda u:pg.diagnose_download(u,details,cache)
 
                 # Reject generic floorplans and related inventory images unless identity is bound.
-                candidates=[c for c in candidates if q.identity(x,c.get("alt",""))]
-                candidates.extend(pg.product_photos(x,html,parsed["stock"]))
+                candidates=pg.bound_photos(x,candidates,html,parsed["stock"])
+                candidates.extend(spec_images.get(x.get("layout_reference"),[]))
                 g=q.gallery(x,candidates,catalog)
                 if set(g)!=set(q.KINDS) and reference_requests<2:
                     if reference_searches<2 and not q.fresh(entry.get("reference_search_checked"),24):
@@ -173,13 +175,7 @@ def main():
                         q.PATH.write_text(json.dumps(d,indent=2))
                         refdata,referror=direct_pages.fetch(src) if direct else pilot.scrape(src,key)
                         if referror:continue
-                        meta=refdata.get("metadata") or {}
-                        reftext=refdata.get("markdown") or ""
-                        if not q.identity(x,meta.get("title") or ""):continue
-                        ref_candidates=pilot.collect({**x,"url":src},reftext,refdata.get("rawHtml") or "","")
-                        ref_candidates=[c for c in ref_candidates if q.identity(x,c.get("alt",""))]
-                        ref_candidates.extend(pg.product_photos({**x,"url":src},refdata.get("rawHtml") or "",""))
-                        candidates.extend(ref_candidates)
+                        candidates.extend(pg.reference_photos(x,src,refdata))
                         g=q.gallery(x,candidates,catalog)
                         if set(g)==set(q.KINDS):break
                 # Retain individually verified categories even if the gallery is incomplete.
