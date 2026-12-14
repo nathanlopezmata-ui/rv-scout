@@ -32,7 +32,7 @@ jobs:
 
       - name: Install research and image dependencies
         run: |
-          python3 -m pip install --quiet Pillow "transformers>=4.48,<5" playwright
+          python3 -m pip install --quiet Pillow beautifulsoup4 "transformers>=4.48,<5" playwright
           python3 -m pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
       - uses: actions/cache@v4
         with:
@@ -47,20 +47,17 @@ jobs:
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
         run: python3 scripts/refresh.py
 
-      - name: Collect seller photos and refine listing prices
-        run: python3 scripts/enrich.py
-
-      - name: Research full dealer pages and classify listing photos
+      - name: Verify current seller listings and exact model photos via Firecrawl
         env:
-          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
-        run: python3 scripts/research_full.py
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+        run: python3 scripts/firecrawl_inventory.py
 
       - name: Test publication invariants
         run: python3 scripts/check_publication.py
 
       - name: Browser rendering smoke test
         run: |
-          python3 -m playwright install chromium
+          python3 -m playwright install chromium --with-deps
           python3 scripts/check_browser.py
 
       - name: Save price history
