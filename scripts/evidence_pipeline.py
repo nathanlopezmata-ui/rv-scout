@@ -79,7 +79,10 @@ def exact_product(x,raw_html,stock=""):
         for n in nodes(obj):
             types=n.get("@type",[])
             if isinstance(types,str):types=[types]
-            if not set(types)&{"Product","Vehicle","Car","IndividualProduct","MotorizedBicycle"}:continue
+            # Dealer JSON-LD often uses schema.org URLs instead of bare types.
+            # Accept only recognized product classes, not generic WebPage/ItemList.
+            kinds={re.split(r"[/#]",str(t).rstrip("/"))[-1] for t in types}
+            if not kinds&{"Product","Vehicle","Car","IndividualProduct","MotorizedBicycle"}:continue
             name=str(n.get("name",""))
             if not q.identity(x,name):continue
             sku=str(n.get("sku") or n.get("productID") or "").upper()
