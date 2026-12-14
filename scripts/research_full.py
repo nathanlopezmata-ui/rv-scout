@@ -69,13 +69,15 @@ def offer_price(s):
         values={}
         for m in re.finditer(r"(?i)(?:"+label+r")\s*[:,|\-]?\s*"+money,s):
             before=s[max(0,m.start()-35):m.start()]
-            after=s[m.end():m.end()+20]
-            if re.search(r"(?i)(?:MSRP|retail|original|regular|vehicle|list|estimated|monthly|example|finance|payment|starting|compare)\s*$",before): continue
+            after=s[m.end():m.end()+48]
+            if re.search(r"(?i)\b(?:member(?:s only)?|conditional|employee|loyalty)\s*$",before):continue
+            if re.match(r"(?i)\s*(?:with (?:approved |dealer )?financing|members only|after (?:down payment|trade-in))",after):continue
+            if re.search(r"(?i)(?:MSRP|retail|original|regular|vehicle|list|member|members only|wholesale|invoice|estimated|monthly|example|finance|payment|starting|compare)\s*$",before): continue
             if re.match(r"(?i)\s*(?:/mo|per month|monthly)",after): continue
             v=int(m.group(1).replace(",",""))
             if 5000<=v<=200000: values[v]=m.group(0).strip()
         if values:
-            if len(values)!=1:return None,None
+            if len(values)!=1:return None,"Conflicting visible asking prices"
             return next(iter(values.items()))
     # Camping World labels the actual displayed price by a nearby Make An Offer control.
     m=re.search(r"(?im)^\s*"+money+r"\s*\n(?:\s*\n)*\s*(?:Make An Offer|Check Availability)\b",s)
@@ -130,7 +132,7 @@ def listing_sections(x,raw,title_hint=""):
         explicit=False
     price,evidence=offer_price(offer)
     # A few dealers place the actual asking price after specifications.
-    if price is None:
+    if price is None and not evidence:
         price,evidence=offer_price(re.split(r"(?im)^\s*#{1,6}\s*(?:shop similar|disclaimer|our policies)\b",core,maxsplit=1)[0][:35000])
     return {"stock":stock,"price":price,"price_quote":evidence,"layout":layout(layout_text),
             "availability":"unavailable" if sold else "advertised_available" if explicit else "unconfirmed",
@@ -331,6 +333,9 @@ def apply_evidence(x,parsed,method):
     if parsed["availability"]=="unavailable":
         x["availability"]="unavailable"
         x["publish_ready"]=False
+        return
+    if str(parsed.get("price_quote") or "").startswith("Conflicting"):
+        x.update(price=None,price_evidence="conflict",price_quote=parsed["price_quote"],publish_ready=False)
         return
     if parsed["price"]:
         if x.get("price_evidence")=="seller_page" and x.get("price_method") not in ("tavily_full_page","tavily_search_full") and fresh(x.get("price_checked"),1) and x.get("price")!=parsed["price"]:

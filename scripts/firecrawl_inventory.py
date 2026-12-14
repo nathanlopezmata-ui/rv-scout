@@ -144,7 +144,8 @@ def main():
                 if not parsed["price"]:
                     if holdout:
                         row["pricing_context"]=[re.sub(r"[^a-zA-Z0-9 $.,:|#-]"," ",m.group())[:105] for m in re.finditer(r"(?im)^[#* |]*(?:sale price|price|asking price|list price|msrp|\$[0-9,]+)\b[^\n]{0,35}",parsed["core"][:10000])][:6]
-                    row["error"]="price_unresolved";continue
+                    row["error"]="price_conflict" if x.get("price_evidence")=="conflict" else "price_unresolved"
+                    continue
                 if not 5000<=parsed["price"]<=35000:
                     row["error"]="over_budget";continue
                 ik=ep.identity_key(x)

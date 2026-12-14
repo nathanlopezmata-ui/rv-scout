@@ -163,3 +163,14 @@ class Staging(unittest.TestCase):
     def test_new_title_blocks_used_body(self):
         raw=f"# {self.title}\nStock # STK111\nSale Price $33,000"
         self.assertIsNone(e.parse_offer(self.x,raw,"",self.title.replace("Used","New")))
+    def test_repeated_sale_price_conflict(self):
+        raw=f"# {self.title}\nStock # STK111\nSale Price $33,000\nSale Price $37,000"
+        result=self.priced_product(33000,39500,"StrikethroughPrice",raw)
+        self.assertIsNone(result["price"])
+        self.x.update(price=33000,price_checked=q.STAMP,price_evidence="seller_page",publish_ready=True)
+        q.apply_evidence(self.x,result,"direct")
+        self.assertEqual(self.x["price_evidence"],"conflict")
+        self.assertFalse(self.x["publish_ready"])
+    def test_conditional_price(self):
+        for label in ("Member price $23,000","Sale Price $24,000 with dealer financing","Price $34,999 after trade-in"):
+            self.assertIsNone(q.offer_price(label)[0])

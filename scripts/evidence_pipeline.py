@@ -125,7 +125,7 @@ def parse_offer(x,raw,raw_html,title):
         display=corroborated_sale_price(base["core"],base["stock"])
         if display and not price and not quote:
             price,quote=display,f"Matching headline and stock sale price ${display:,}"
-        if price and base["price"] is None:
+        if price and base["price"] is None and not base.get("price_quote"):
             base["price"],base["price_quote"]=price,quote
         elif (price and base["price"]!=price) or (not price and quote):
             base["price"],base["price_quote"]=None,"Conflicting unit spec prices"
