@@ -1,0 +1,92 @@
+"""Firecrawl seller verification with independent, visually checked exact-year photo fallback."""
+import json, os, re, time
+from pathlib import Path
+import research_full as q
+import benchmark_firecrawl as pilot
+import pilot_gallery as pg
+
+# These three public images were visually inspected against the exact stock 03103
+# marketplace page. They are labeled references, not condition guarantees.
+REFERENCE={
+ "2020|Wildwood Heritage Glen 356QB":{
+   "floorplan":"https://images.rvenvy.com/0f8bcb4f9637e8067708be2990aade1778c2c11a2df2060e74147315aa697a03/1920.webp",
+   "exterior":"https://images.rvenvy.com/0bc86eb87de8247907f25367f293facafe145c12b599e2c620971a6149422b80/1024.webp",
+   "interior":"https://images.rvenvy.com/0da991c836608e3ac488a573b019008e49b15cf649b23acdb0ca0ad711a00b40/1024.webp",
+   "source":"https://rvenvy.com/inventory/used-2020-forest-river-rv-wildwood-heritage-glen-356qb-03103"
+ }
+}
+MODELS=("Salem Hemisphere 356QB","Wildwood Heritage Glen 356QB","Coachmen Chaparral 367BH","Palomino Puma 39DBT","Forest River Sierra 381RBOK","Keystone Avalanche 395BH","Heartland Milestone 386BH","Forest River Sabre 38DBQ","Forest River Sandpiper 383RBLOK","Keystone Avalanche 396BH")
+def main():
+    key=os.getenv("FIRECRAWL_API_KEY","")
+    if not key:raise SystemExit("Firecrawl secret missing")
+    d=json.loads(q.PATH.read_text())
+    q.REVIEWED={k:{kind:(v[kind],v["source"]) for kind in q.KINDS} for k,v in REFERENCE.items()}
+    for m,t,u in q.SEEDS:
+        d["leads"].setdefault(u,{"model":m,"title":t,"url":u,"snippet":"","history":[],"first_seen":q.STAMP,"last_seen":q.STAMP})
+    # Keep all discovered leads, but only release fresh complete records.
+    for x in d["leads"].values():x["publish_ready"]=False
+    targets=[]
+    for m,t,u in (q.SEEDS[2],q.SEEDS[0]):
+        targets.append(d["leads"][u])
+    # Next passes may select up to 12 offers across all tracked models.
+    if os.getenv("FOCUSED_TEST")!="1":
+        pools={m:[] for m in MODELS}
+        for x in sorted(d["leads"].values(),key=lambda x:(not(0<(x.get("price") or x.get("indexed_price") or 0)<=35000),x.get("full_page_checked",""))):
+            if x in targets or x.get("model") not in pools or x.get("availability")=="unavailable":continue
+            if q.identity(x,x.get("title","")) and q.individual(x):pools[x["model"]].append(x)
+        while len(targets)<12 and any(pools.values()):
+            for m in MODELS:
+                if len(targets)>=12:break
+                if pools[m]:targets.append(pools[m].pop(0))
+    report=[]
+    try:
+        for x in targets:
+            row={"title":x["title"],"url":x["url"]};report.append(row)
+            data,error=pilot.scrape(x["url"],key)
+            if error:
+                row["error"]=error
+                if error in ("api_http_401","api_http_402","api_http_403","api_http_429"):break
+                continue
+            raw=data.get("markdown") or "";html=data.get("rawHtml") or ""
+            parsed=q.listing_sections(x,raw,(data.get("metadata") or {}).get("title",""))
+            if pilot.sold_badge(raw,html):
+                x["availability"]="unavailable";row["error"]="sold_badge";continue
+            if not parsed:
+                row["error"]="identity_or_stock_unresolved";continue
+            if parsed["availability"]=="unavailable":
+                x["availability"]="unavailable";row["error"]="unavailable";continue
+            row.update(price=parsed["price"],layout=parsed["layout"],availability=parsed["availability"])
+            if not parsed["price"] or not 5000<=parsed["price"]<=35000 or parsed["layout"]["status"]!="match":
+                row["error"]="price_or_layout_unresolved";continue
+            candidates,attrs,structured=pg.collect(x,parsed["core"],html,parsed["stock"])
+            statuses={str(o["availability"]).lower() for o in structured}
+            if statuses & {"soldout","outofstock","discontinued"}:
+                x["availability"]="unavailable";row["error"]="structured_sold";continue
+            if statuses & {"instock","limitedavailability"}:
+                parsed["availability"]="advertised_available"
+            row["availability"]=parsed["availability"]
+            # Validate known exact-model stock/reference photos, then use the seller gallery
+            # for any missing categories. Access restrictions remain enforced on all hosts.
+            details={};cache={}
+            q.image_bytes=lambda u:pg.diagnose_download(u,details,cache)
+            refs=q.gallery(x,[])
+            # Prefer seller photos only when reference gallery is incomplete;
+            # no credit-consuming vision calls are needed when reference categories are complete.
+            g=refs if set(refs)==set(q.KINDS) else q.gallery(x,candidates,d.get("reference_catalog",{}))
+            row.update(candidate_count=len(candidates),gallery_categories=list(g),downloads=[{"url":u,**v} for u,v in details.items()])
+            q.apply_evidence(x,parsed,"firecrawl_full_page")
+            x["individual"]=True;x["last_seen"]=q.STAMP
+            if set(g)==set(q.KINDS) and x.get("price_evidence")=="seller_page":
+                x["verified_gallery"]=g;x["publish_ready"]=True
+            row["publish_ready"]=x["publish_ready"]
+            print(json.dumps({k:v for k,v in row.items() if k!="downloads"}),flush=True)
+            print("Photo checks:",json.dumps({k:sum(v["reason"]==k for v in details.values()) for k in {v["reason"] for v in details.values()}}),flush=True)
+            time.sleep(6.2)
+    finally:
+        ready=[x for x in d["leads"].values() if x.get("publish_ready")]
+        d["quality_gate"]={"checked":q.STAMP,"sources_requested":len(targets),"sources_extracted":sum("price" in x for x in report),"sources_unresolved":sum("error" in x for x in report),"complete":len(ready),"complete_under_budget":len(ready),"confirmed_complete":sum(x.get("availability")=="advertised_available" for x in ready),"missing_images":sum("gallery_categories" in x and len(x["gallery_categories"])!=3 for x in report),"missing_current_price":sum(not x.get("price") for x in report)}
+        d["updated"]=q.STAMP
+        q.PATH.write_text(json.dumps(d,indent=2))
+        Path("reference-pilot-report.json").write_text(json.dumps(report,indent=2))
+        print("Final staged report:",json.dumps(d["quality_gate"]),flush=True)
+if __name__=="__main__":main()
