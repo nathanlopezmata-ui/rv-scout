@@ -25,7 +25,9 @@ def eligible(x):
     if not re.search(r"\bused\b|\bpre[- ]owned\b",t,re.I):return False
     if re.search(r"\b(?:sold|inventory|floorplans|specifications|rvs for sale|campers for sale|values)\b",t,re.I):return False
     if x.get("availability")=="unavailable" or x.get("indexed_status")=="unavailable":
-        return not q.fresh(x.get("full_page_checked"),168) and bool(x.get("last_seen")) and q.fresh(x.get("last_seen"),48)
+        # A newer search snippet is not evidence of renewed availability. Require
+        # an explicit fresh positive seller-derived status before reconsidering.
+        return False
     return True
 
 def choose_targets(leads,limit=12):
@@ -36,6 +38,9 @@ def choose_targets(leads,limit=12):
             model=infer_model(x.get("title",""))
             if model:x["model"]=model
         if not eligible(x) or q.fresh(x.get("full_page_checked"),10):continue
+        # Repeatedly redirected and identity-less pages should not crowd out
+        # fresh candidates. They may reenter after a newly discovered URL.
+        if x.get("last_evidence_error") in ("redirect_or_missing_identity","identity_or_stock_unresolved") and q.fresh(x.get("full_page_checked"),168):continue
         pools[x["model"]].append(x)
     def rank(x):
         p=x.get("price") or x.get("indexed_price") or 0
