@@ -111,10 +111,25 @@ def parse_offer(x,raw,raw_html,title):
         if not isinstance(offer,dict):continue
         statuses.add(str(offer.get("availability","")).split("/")[-1].lower())
         if offer.get("priceCurrency")!="USD":continue
-        try:
-            value=float(str(offer.get("price","")).replace(",",""))
-            if value.is_integer() and 1<=value<=200000:prices.add(int(value))
-        except (ValueError,TypeError):pass
+        # Some dealer platforms expose the exact asking price only through
+        # Offer.priceSpecification. Reject monthly and conflicting prices.
+        candidates=[offer.get("price")]
+        specs=offer.get("priceSpecification") or []
+        if isinstance(specs,dict):specs=[specs]
+        for spec in specs:
+            if not isinstance(spec,dict):continue
+            typ=spec.get("@type",[])
+            if isinstance(typ,str):typ=[typ]
+            kinds={re.split(r"[/#]",str(t).rstrip("/"))[-1] for t in typ}
+            if kinds and not kinds&{"PriceSpecification","UnitPriceSpecification"}:continue
+            if spec.get("priceCurrency") not in (None,"USD"):continue
+            if spec.get("billingDuration") or spec.get("billingIncrement"):continue
+            candidates.append(spec.get("price"))
+        for candidate in candidates:
+            try:
+                value=float(str(candidate).replace(",",""))
+                if value.is_integer() and 5000<=value<=200000:prices.add(int(value))
+            except (ValueError,TypeError):pass
     if not base:
         base={"stock":sku,"price":None,"price_quote":None,"layout":{"status":"unknown"},"availability":"unconfirmed","core":raw,"offer":""}
     if statuses&{"soldout","outofstock","discontinued","preorder","presale"}:
