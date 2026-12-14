@@ -66,3 +66,33 @@ class Staging(unittest.TestCase):
     def test_quota_dates(self):
         import quota
         self.assertEqual(quota.timestamp("2026-12-01"),quota.timestamp("2026-12-01T00:00:00Z"))
+    def test_offer_conflict_on_query(self):
+        x=dict(self.x,url="https://dealer.example/inventory?id=111")
+        obj={"@type":"Product","sku":"STK111","url":"https://dealer.example/inventory?id=222","name":x["title"]}
+        html='<script type="application/ld+json">'+json.dumps(obj)+'</script>'
+        self.assertIsNone(e.exact_product(x,html))
+    def test_status(self):
+        for status in ("Pending sale","Out of stock","Status: Pending"):
+            raw=f"# {self.title}\nStock # STK111\n{status}\nIn stock"
+            self.assertEqual(q.listing_sections(self.x,raw)["availability"],"unavailable")
+    def test_different_host_alias(self):
+        a="https://www.dealer.example/rv/1/?utm_source=test"
+        b="https://m.dealer.example/rv/1#main"
+        self.assertEqual(e.listing_key(a),e.listing_key(b))
+    def test_reference_title(self):
+        data={"metadata":{"title":"Used 2019 Salem Hemisphere 356QB"}}
+        self.assertFalse(pg.reference_photos(self.x,"https://other.example/",data))
+    def test_sold_prefix(self):
+        self.assertFalse(e.eligible(dict(self.x,snippet="SOLD! - Used 2021 Salem Hemisphere 356QB")))
+        self.assertFalse(e.sold_notice("Sold by a local dealer"))
+        raw="# "+self.title+"\nStock # STK111\nAvailable now"
+        self.assertEqual(e.parse_offer(self.x,raw,"","SOLD! - "+self.title)["availability"],"unavailable")
+    def test_www_redirect(self):
+        from urllib.error import HTTPError
+        url=self.x["url"]
+        for destination,success in [(url.replace("://","://www."),True),(url+"/other",False)]:
+            exc=HTTPError(url,301,"Moved",{"Location":destination},None)
+            with patch.object(q,"safe",return_value=True),patch.object(q,"allowed",return_value=True),patch.object(q,"get",side_effect=[exc,"<title>Page</title><main>Test</main>"]) as get:
+                result,err=direct_pages.fetch(url)
+                self.assertEqual(bool(result),success)
+                self.assertEqual(get.call_count,2 if success else 1)

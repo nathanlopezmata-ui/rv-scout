@@ -66,6 +66,9 @@ def main():
     targets=ep.choose_targets(list(d["leads"].values()),12)
     if os.getenv("HOLDOUT_TEST")=="1":
         # Exercise URLs outside the original hand-selected test inventory.
+        for x in d["leads"].values():
+            if x.get("last_evidence_error") in ("page_status_301","page_status_308"):
+                x.pop("full_page_checked",None)
         pool=ep.holdout_pool(d["leads"].values())
         blocked=ep.excluded_hosts(d["leads"].values())
         targets=ep.choose_targets([x for x in pool if ep.dealer_host(x["url"]) not in blocked],30 if direct else 12)
@@ -90,6 +93,10 @@ def main():
             row={"title":x["title"],"url":x["url"],"model":x["model"],"host":ep.dealer_host(x["url"])};report.append(row)
             if holdout and row["host"] in blocked:
                 report.pop()
+                continue
+            if holdout and not direct and (not q.safe(x["url"]) or not q.allowed(x["url"])):
+                row["error"]="access_unavailable"
+                blocked.add(row["host"])
                 continue
             if not direct and ledger[month]>=850:
                 row["error"]="monthly_scan_cap";break
@@ -147,7 +154,7 @@ def main():
                             spec_images[src]=pg.reference_photos(x,src,ref)
                 if parsed["layout"]["status"]=="unknown" and parsed["layout"].get("laundry"):
                     for src,facts in entry.get("specifications",{}).items():
-                        if src==x["url"] or not q.fresh(facts["checked"],168):continue
+                        if src==x["url"] or not q.fresh(facts["checked"],48):continue
                         merged=ep.combine_layout(parsed["layout"],facts)
                         if merged["status"]=="match":
                             x["layout"]=parsed["layout"]=row["layout"]=merged

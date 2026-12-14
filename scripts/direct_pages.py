@@ -1,13 +1,23 @@
 """Direct, robots-checked seller retrieval for staging without Firecrawl charges."""
 from bs4 import BeautifulSoup
 from urllib.error import HTTPError
+from urllib.parse import urljoin,urlsplit
 import research_full as q
 import re
 
 def fetch(url):
     try:
         if not q.safe(url) or not q.allowed(url):return None,"access_unavailable"
-        html=q.get(url,4_000_000)
+        try:
+            html=q.get(url,4_000_000)
+        except HTTPError as exc:
+            if exc.code not in (301,308) or not exc.headers.get("Location"):raise
+            canonical=urljoin(url,exc.headers["Location"])
+            old,new=urlsplit(url),urlsplit(canonical)
+            if (new.hostname or "").removeprefix("www.")!=(old.hostname or "").removeprefix("www.") or old.path.rstrip("/")!=new.path.rstrip("/") or old.query!=new.query:
+                return None,"redirect_or_missing_identity"
+            if not q.safe(canonical) or not q.allowed(canonical):return None,"access_unavailable"
+            html=q.get(canonical,4_000_000)
         soup=BeautifulSoup(html,"html.parser")
         title=soup.title.get_text(" ",strip=True) if soup.title else ""
         for tag in soup.select("nav, footer, script, style, noscript, template, [hidden]"):

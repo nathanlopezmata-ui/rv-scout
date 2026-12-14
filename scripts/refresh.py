@@ -62,7 +62,9 @@ half=now.hour//12
 scheduled=queries[:10] if holdout else queries[:2]+queries[2+half*4:6+half*4]
 for model, query in scheduled+[queries[10+(now.day+i)%5] for i in range(2)]:
     if model!="Discovery" and (holdout or now.day%2):
-        query=f'used "{model.split()[-1]}" {model.split()[-2]} fifth wheel dealer used inventory for sale price' 
+        query=f'used "{model.split()[-1]}" "{model.split()[-2]}" "two full" dealer sale price inurl:product' 
+    if holdout and model=="Discovery":
+        query=query.replace("under $35000","").replace("at or below $35000","")+" inurl:product"
     if data["credits"][month] >= 900:
         break
     data["credits"][month] += 1

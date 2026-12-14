@@ -16,7 +16,7 @@ def infer_model(title):
     m=re.search(r"\b(?:19|20)\d{2}\s+((?:Forest River|Keystone|Coachmen|Palomino|Heartland|Grand Design|Jayco|Dutchmen|CrossRoads|KZ|Alliance|DRV|Winnebago|Open Range|Highland Ridge|Prime Time|East to West)\s+(?:RV\s+)?[A-Za-z][A-Za-z0-9 -]{1,65}?)\s+(\d{2,4}[A-Z]{2,8})(?![A-Z0-9])",title,re.I)
     if not m:return None
     brand=re.sub(r"\bRV\b","",m.group(1),flags=re.I)
-    return " ".join(brand.split())+" "+m.group(2).upper()
+    return " ".join(brand.split()).title()+" "+m.group(2).upper()
 
 def dealer_host(url):
     """Normalize www/mobile host aliases; reject nonproduction staging endpoints."""
@@ -37,6 +37,8 @@ def eligible(x):
         # A newer search snippet is not evidence of renewed availability. Require
         # an explicit fresh positive seller-derived status before reconsidering.
         return False
+    if sold_notice(t+"\n"+x.get("snippet","")):return False
+    if re.search(r"(?i)\bnew\s+(?:20\d\d|fifth wheel|travel trailer|destination trailer)\b",t+" "+x.get("snippet","")[:350]):return False
     if x.get("search_signal",{}).get("status")=="unavailable":return False
     if re.search(r"(?im)^\s*[#* -]*(?:sold[!. ]*|sale pending|pending sale|no longer available)\s*$",x.get("snippet","")):return False
     return True
@@ -110,6 +112,7 @@ def parse_offer(x,raw,raw_html,title):
     if not re.search(r"(?i)\b(?:used|pre[- ]owned)\b",title+" "+raw[:1000]):
         return None
     product=exact_product(x,raw_html,base["stock"] if base else "")
+    if base and (sold_notice(title) or sold_notice(base["offer"])):base["availability"]="unavailable"
     if not product:return base
     if re.search(r"(?i)\bnew\s+20\d\d\b",title):return None
     if not base and (q.stock_from(raw) or q.expected_stock(x)) not in ("",product[0]):return None
@@ -146,6 +149,7 @@ def parse_offer(x,raw,raw_html,title):
         base={"stock":sku,"price":None,"price_quote":None,"layout":{"status":"unknown"},"availability":"unconfirmed","core":raw,"offer":""}
     if re.search(r"(?im)^\s*[#* -]*(?:sold[!. ]*|sale pending|pending sale|no longer available)\s*$",raw):
         base["availability"]="unavailable"
+    if sold_notice(title):base["availability"]="unavailable"
     if statuses&{"soldout","outofstock","discontinued","preorder","presale"}:
         base["availability"]="unavailable"
     elif base["availability"]!="unavailable" and statuses&{"instock","limitedavailability"}:
@@ -249,8 +253,12 @@ def inventory_links(source,markdown):
         if not re.search(r"(?i)\b(?:used|pre owned)\s+20\d\d\b",slug):continue
         model=infer_model(slug)
         if not model or listing_key(url) in seen:continue
+        if model not in TRACKED and not re.search(r"(?i)(?:BH|DB|QB|DS|FB|RB|BR|BHS|BHT|BHL|BHF|BHQ|DBQ|DBT|BHK|BHD|DBH|DBFS)$",model) and not re.search(r"(?i)two full bath|2 full bath|two bedroom|private bunk",label):continue
         if re.search(r"(?i)\b(?:sold|pending|unavailable)\b",label):continue
         seen.add(listing_key(url))
-        yield {"url":url,"model":model,"title":label if q.identity({"title":slug,"model":model},label) and re.search(r"(?i)\bused\b",label) else slug,
+        yield {"url":url,"model":model if model in TRACKED else model.rsplit(" ",1)[0].title()+" "+model.split()[-1],"title":label if q.identity({"title":slug,"model":model},label) and re.search(r"(?i)\bused\b",label) else slug,
                "discovered_from":source,"snippet":"","history":[],"first_seen":q.STAMP,"last_seen":q.STAMP}
         if len(seen)>=25:break
+
+def sold_notice(text):
+    return bool(re.search(r"(?im)^\s*(?:[#>* -]+\s*)?(?:sold(?:!+|\s*[-:|]|\s*$)|sale pending\b|pending sale\b|no longer available\b)",text))
