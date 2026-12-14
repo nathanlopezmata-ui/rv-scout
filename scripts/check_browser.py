@@ -33,22 +33,25 @@ def main():
             e["price"]=35001
             f=fixture(6);f["availability"]="unavailable"
             g=fixture(7)
-            sample={"updated":STAMP,"leads":{x["url"]:x for x in (a,b,c,d,e,f,g)}}
+            h=fixture(8,price=35000)
+            sample={"updated":STAMP,"leads":{x["url"]:x for x in (a,b,c,d,e,f,g,h)}}
             page.route("**/inventory.json",lambda route:route.fulfill(json=sample))
             page.route("https://example.com/**",lambda route:route.abort() if "/7/" in route.request.url else route.fulfill(body=image(),content_type="image/png"))
             page.route("https://unpkg.com/**",lambda route:route.abort())
             page.route("https://raw.githubusercontent.com/**",lambda route:route.abort())
             page.goto(address,wait_until="domcontentloaded")
             page.wait_for_function("document.querySelector('#cards article')!==null",timeout=20000)
-            assert page.locator("#cards article").count()==1
+            assert page.locator("#cards article").count()==2
             assert page.locator("#review-cards article").count()==1
             assert page.locator("#cards article img").count()==3
             assert "$24,000" in page.locator("#cards").inner_text()
+            assert "$35,000" in page.locator("#cards").inner_text()
+            assert "$35,001" not in page.locator("#cards").inner_text()
             assert page.locator("#cards article img").first.get_attribute("src").endswith("floorplan.png")
             page.locator("#unconfirmed").uncheck()
             assert page.locator("#review-section").is_hidden()
             page.locator("#budget").uncheck()
-            assert page.locator("#cards article").count()==2
+            assert page.locator("#cards article").count()==3
             assert not errors,errors
             print("Browser fixtures: complete, unconfirmed, unknown price, missing photo, broken image, sold and budget filters passed.")
             page.close()
