@@ -43,6 +43,14 @@ def check(d):
     if os.getenv("REQUIRE_REAL_MATCH")=="1":
         assert under,"No actual under-budget listing with verified price, layout and all three photos. Do not deploy."
         assert available,"No complete under-budget listing with advertised availability. Do not deploy."
+    if os.getenv("REQUIRE_BROAD_MATCH")=="1":
+        from research_full import SEED_URLS
+        gate=d.get("quality_gate",{})
+        assert len(gate.get("models_attempted",[]))>=5,"Holdout did not cover at least five model families."
+        assert len(gate.get("hosts_attempted",[]))>=3,"Holdout did not cover at least three independent listing hosts."
+        report=json.loads(Path("reference-pilot-report.json").read_text())
+        successful={x["url"] for x in report if x.get("publish_ready") and x.get("availability")=="advertised_available"}
+        assert any(x["url"] in successful and x["url"] not in SEED_URLS for x in available),"No newly verified non-seed listing; do not deploy."
     return ready
 if __name__=="__main__":
     check(json.loads(Path("site/inventory.json").read_text()))
