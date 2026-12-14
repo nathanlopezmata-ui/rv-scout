@@ -1,0 +1,49 @@
+name: RV Scout reference gallery release test
+on:
+  push:
+    branches: [full-page-evidence-rebuild]
+    paths: ['.github/workflows/reference-release-test.yml']
+permissions:
+  contents: read
+concurrency:
+  group: rv-scout-reference-release-test
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          python3 -m pip install --quiet Pillow beautifulsoup4 "transformers>=4.48,<5" playwright
+          python3 -m pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - name: Parser and gallery regression checks
+        run: |
+          python3 -m compileall -q scripts
+          python3 scripts/test_research_full.py
+      - name: Build actual inventory using Firecrawl and reference photos
+        env:
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+          FOCUSED_TEST: '1'
+        run: python3 scripts/firecrawl_inventory.py
+      - name: Verify data quality and real inventory
+        env:
+          REQUIRE_REAL_MATCH: '1'
+        run: python3 scripts/check_publication.py
+      - name: Verify browser and stock photo fallback
+        if: success() || failure()
+        env:
+          REQUIRE_REAL_MATCH: '1'
+        run: |
+          python3 -m playwright install chromium --with-deps
+          python3 scripts/check_browser.py
+      - name: Retain actual test inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reference-release-evidence
+          path: |
+            site/inventory.json
+            reference-pilot-report.json
+          retention-days: 7
