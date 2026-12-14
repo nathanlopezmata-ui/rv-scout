@@ -15,6 +15,34 @@ def image():
     b=io.BytesIO();Image.new("RGB",(480,300),(100,150,200)).save(b,"PNG");return b.getvalue()
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
+def nationwide(page):
+    for width in (1280,390):
+        page.set_viewport_size({"width":width,"height":850})
+        page.locator("#nationwide").click()
+        assert page.evaluate("pins.getLayers().every(p=>map.getBounds().contains(p.getLatLng())) && [[18.9,-155],[71.5,-169],[24.4,-81],[47.5,-66.8]].every(p=>map.getBounds().contains(p))")
+    page.wait_for_function("!!document.querySelector('#rv-map img.leaflet-tile-loaded')",timeout=15000)
+
+def check_city_map(browser,address):
+    # Exercise real Leaflet and the city file even if seller verification finds no cards.
+    # This cannot satisfy the independent inventory checks below.
+    page=browser.new_page()
+    units=[fixture(i) for i in range(4)]
+    for u,city in zip(units,["Anchorage, AK","Anchorage, AK","Mobile, AL","Fairbanks, AK"]):
+        u["seller_locations"]=[city]
+    units[-1]["snippet"]="Location: Anchorage, AK"
+    page.route("**/inventory.json",lambda r:r.fulfill(json={"leads":{x["url"]:x for x in units}}))
+    page.route("https://example.com/**",lambda r:r.fulfill(body=image(),content_type="image/png"))
+    page.goto(address,wait_until="domcontentloaded")
+    page.wait_for_function("cityReady && mapReady && visible.length===4",timeout=30000)
+    assert page.evaluate("pins.getLayers().length===2 && visible.filter(x=>x.loc).length===3")
+    assert page.evaluate("visible.every(x=>!x.loc || (x.loc.state==='AK' ? Math.abs(x.loc.lat-61.21)<0.1 && Math.abs(x.loc.lon+149.88)<0.1 : Math.abs(x.loc.lat-30.70)<0.1 && Math.abs(x.loc.lon+88.04)<0.1))")
+    page.locator("#map-fit").click()
+    nationwide(page)
+    page.locator("#search").fill("NO-MATCH-TEST-989898")
+    assert page.evaluate("pins.getLayers().length===0")
+    page.close()
+    print("City fixture passed with grouped pins, conflict suppression and nationwide desktop/mobile bounds.",flush=True)
+
 def main():
     data=json.loads(Path("site/inventory.json").read_text())
     require_real=os.environ.pop("REQUIRE_REAL_MATCH",None)
@@ -59,6 +87,8 @@ def main():
             assert not errors,errors
             print("Browser fixtures: complete, unconfirmed, unknown price, missing photo, broken image, sold and budget filters passed.")
             page.close()
+            if os.getenv("REQUIRE_REAL_MATCH")=="1":
+                check_city_map(browser,address)
             live=browser.new_page()
             live_errors=[];live.on("pageerror",lambda e:live_errors.append(str(e)))
             live.goto(address,wait_until="domcontentloaded")
@@ -84,11 +114,7 @@ def main():
                 live.evaluate("pins.getLayers()[0].openPopup()")
                 assert live.locator(".leaflet-popup-content a").count()>0
                 live.locator("#map-fit").click()
-                for width in (1280,390):
-                    live.set_viewport_size({"width":width,"height":850})
-                    live.locator("#nationwide").click()
-                    assert live.evaluate("pins.getLayers().every(p=>map.getBounds().contains(p.getLatLng())) && [[18.9,-155],[71.5,-169],[24.4,-81],[47.5,-66.8]].every(p=>map.getBounds().contains(p))")
-                live.wait_for_function("!!document.querySelector('#rv-map img.leaflet-tile-loaded')",timeout=15000)
+                nationwide(live)
                 live.locator("#search").fill("NO-MATCH-TEST-989898")
                 assert live.evaluate("pins.getLayers().length")==0
                 live.locator("#search").fill("")

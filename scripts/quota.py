@@ -20,10 +20,26 @@ def usage(provider):
     data=read("https://api.firecrawl.dev/v2/team/credit-usage","FIRECRAWL_API_KEY")["data"]
     total=int(data["planCredits"])
     start=data.get("billingPeriodStart")
-    print("Firecrawl plan",total,"remaining",int(data["remainingCredits"]),"period start",str(start)[:10] if start and str(start)[:4].isdigit() else "unspecified")
-    if start and datetime.fromisoformat(start)>datetime.now(timezone.utc).replace(day=1,hour=0,minute=0,second=0,microsecond=0):
-        raise ValueError("partial month")
-    return total-int(data["remainingCredits"]),min(850,total)
+    remaining=int(data["remainingCredits"])
+    if not start or not 0<=remaining<=total:raise ValueError("unknown period")
+    used=total-remaining
+    month=datetime.now(timezone.utc).replace(day=1,hour=0,minute=0,second=0,microsecond=0)
+    if datetime.fromisoformat(start)>month:
+        history=read("https://api.firecrawl.dev/v2/team/credit-usage/historical","FIRECRAWL_API_KEY")
+        if not history["success"] or not isinstance(history["periods"],list):raise ValueError("missing history")
+        # Include the entire previous overlapping period. Count any ambiguous
+        # overlaps twice rather than miss activity outside the current plan.
+        prior=0
+        for period in history["periods"]:
+            end=datetime.fromisoformat(period["endDate"])
+            begin=datetime.fromisoformat(period["startDate"])
+            amount=int(period["totalCredits"])
+            if amount<0 or begin>end:raise ValueError("bad credit period")
+            if end<month:continue
+            if begin==datetime.fromisoformat(start):used=max(used,amount)
+            else:prior+=amount
+        used+=prior
+    return used,min(850,used+remaining)
 
 def check(provider,reserve=0):
     used,limit=usage(provider)

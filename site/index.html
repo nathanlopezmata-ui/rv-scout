@@ -172,7 +172,7 @@ function setLocations(){
 }
 function initMap(){
     if(!window.L){$("map-status").textContent="Map library unavailable. Listing links still work.";return;}
-    map=L.map("rv-map",{scrollWheelZoom:false}).setView([39,-97],4);
+    map=L.map("rv-map",{scrollWheelZoom:false,zoomSnap:0.1}).setView([39,-97],4);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
         maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(map);
@@ -186,6 +186,7 @@ function initMap(){
 function nationwideView(){
     const points=[[18.9,-155],[71.5,-169],[24.4,-81],[47.5,-66.8],ferry];
     for(const x of visible)if(x.loc)points.push([x.loc.lat,x.loc.lon]);
+    map.stop();
     map.invalidateSize({animate:false});
     map.fitBounds(points,{padding:[16,16],animate:false});
 }
@@ -193,7 +194,7 @@ function fitMap(){
     if(!mapReady)return;
     const coords=[ferry,...visible.filter(x=>x.loc).map(x=>[x.loc.lat,x.loc.lon])];
     if(coords.length===1)nationwideView();
-    else map.fitBounds(coords,{padding:[32,32],maxZoom:8});
+    else map.fitBounds(coords,{padding:[32,32],maxZoom:8,animate:false});
 }
 function drawMap(list){
     visible=list;

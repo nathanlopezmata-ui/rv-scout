@@ -39,3 +39,10 @@ class Staging(unittest.TestCase):
         with patch.object(q,"safe",return_value=True),patch.object(q,"allowed",return_value=False),patch.object(q,"get") as get:
             self.assertEqual(direct_pages.fetch(self.x["url"])[1],"access_unavailable")
             get.assert_not_called()
+    def test_credit_rollover(self):
+        import quota
+        day=q.NOW.replace(day=2).isoformat()
+        current={"data":{"billingPeriodStart":day,"planCredits":1000,"remainingCredits":969}}
+        history={"success":True,"periods":[{"startDate":q.NOW.replace(day=1).isoformat(),"endDate":day,"totalCredits":810}]}
+        with patch.object(quota,"read",side_effect=[current,history]):
+            with self.assertRaises(RuntimeError):quota.check("firecrawl",10)
