@@ -137,13 +137,22 @@ function identifyLocation(x){
         return [...results.values()];
     };
     const a=locate(title);
-    if(a.length===1)return a[0];
     if(a.length>1)return null;
     const lines=snippet.split(/\r?\n/).filter(line=>
         /^\s*(?:[*#-]\s*)?(?:location\s*:|(?:used|new)\s+(?:fifth wheel|travel trailer|rv)\s+in\b|(?:this unit is located|available)\s+in\b)/i.test(line)
         || /^\s*[A-Z][A-Za-z.'’ -]{1,45},?\s+[A-Z]{2}(?:\s+\d{5}(?:-\d{4})?)?\s*$/.test(line));
     const found=new Map();
     for(const line of lines)for(const rec of locate(line))found.set(clean(rec.city)+"|"+rec.state,rec);
+    // A city in a search title is not authoritative if the listing body gives a
+    // different explicit location. Withhold the pin rather than guess a dealer city.
+    if(found.size>1)return null;
+    if(a.length===1){
+        if(found.size===1){
+            const rec=[...found.values()][0];
+            if(clean(rec.city)!==clean(a[0].city)||rec.state!==a[0].state)return null;
+        }
+        return a[0];
+    }
     return found.size===1?[...found.values()][0]:null;
 }
 function miles(loc){
