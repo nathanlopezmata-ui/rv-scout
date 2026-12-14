@@ -17,7 +17,9 @@ class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
 def main():
     data=json.loads(Path("site/inventory.json").read_text())
+    require_real=os.environ.pop("REQUIRE_REAL_MATCH",None)
     actual=check(data)
+    if require_real is not None:os.environ["REQUIRE_REAL_MATCH"]=require_real
     server=ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,directory="site"))
     threading.Thread(target=server.serve_forever,daemon=True).start()
     address=f"http://127.0.0.1:{server.server_port}/"
@@ -34,6 +36,7 @@ def main():
             f=fixture(6);f["availability"]="unavailable"
             g=fixture(7)
             h=fixture(8,price=35000)
+            h["verified_gallery"]["interior"]["origin"]="reference"
             sample={"updated":STAMP,"leads":{x["url"]:x for x in (a,b,c,d,e,f,g,h)}}
             page.route("**/inventory.json",lambda route:route.fulfill(json=sample))
             page.route("https://example.com/**",lambda route:route.abort() if "/7/" in route.request.url else route.fulfill(body=image(),content_type="image/png"))
@@ -43,10 +46,11 @@ def main():
             page.wait_for_function("document.querySelector('#cards article')!==null",timeout=20000)
             assert page.locator("#cards article").count()==2
             assert page.locator("#review-cards article").count()==1
-            assert page.locator("#cards article img").count()==3
+            assert page.locator("#cards article img").count()==6
             assert "$24,000" in page.locator("#cards").inner_text()
             assert "$35,000" in page.locator("#cards").inner_text()
             assert "$35,001" not in page.locator("#cards").inner_text()
+            assert "same model/year reference" in page.locator("#cards").inner_text()
             assert page.locator("#cards article img").first.get_attribute("src").endswith("floorplan.png")
             page.locator("#unconfirmed").uncheck()
             assert page.locator("#review-section").is_hidden()
@@ -67,6 +71,9 @@ def main():
             for i in range(cards.count()):
                 card=cards.nth(i)
                 assert card.locator("img").count()==3
+                for img in card.locator("img").all():
+                    img.scroll_into_view_if_needed()
+                    assert img.evaluate("(i)=>i.complete && i.naturalWidth >= 300 && i.naturalHeight >= 160")
                 assert "Price unverified" not in card.inner_text()
             print("Live staged browser:",live.locator("#status").inner_text())
             print("Live staged cards under budget:",cards.count())
