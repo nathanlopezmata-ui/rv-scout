@@ -61,8 +61,6 @@ def main():
             page.close()
             live=browser.new_page()
             live_errors=[];live.on("pageerror",lambda e:live_errors.append(str(e)))
-            live.route("https://unpkg.com/**",lambda route:route.abort())
-            live.route("https://raw.githubusercontent.com/**",lambda route:route.abort())
             live.goto(address,wait_until="domcontentloaded")
             live.wait_for_function("!document.querySelector('#status').textContent.includes('Loading') && !document.querySelector('#status').textContent.includes('Checking listing images')",timeout=30000)
             assert not live_errors,live_errors
@@ -75,6 +73,23 @@ def main():
                     img.scroll_into_view_if_needed()
                     assert img.evaluate("(i)=>i.complete && i.naturalWidth >= 300 && i.naturalHeight >= 160")
                 assert "Price unverified" not in card.inner_text()
+            if os.getenv("REQUIRE_REAL_MATCH")=="1":
+                live.wait_for_function("mapReady && cityReady && !cityError",timeout=45000)
+                live.wait_for_function("pins.getLayers().length > 0",timeout=20000)
+                assert live.locator("#rv-map .leaflet-container, #rv-map.leaflet-container").count()==1
+                assert live.locator("#rv-map").bounding_box()["height"]>=250
+                visible_count=live.evaluate("visible.filter(x=>x.loc).length")
+                assert visible_count>0
+                assert visible_count==live.evaluate("pins.getLayers().reduce((n,p)=>n+p.getPopup().getContent().querySelectorAll('p').length,0)")
+                live.evaluate("pins.getLayers()[0].openPopup()")
+                assert live.locator(".leaflet-popup-content a").count()>0
+                live.locator("#map-fit").click()
+                live.locator("#nationwide").click()
+                live.locator("#search").fill("NO-MATCH-TEST-989898")
+                assert live.evaluate("pins.getLayers().length")==0
+                live.locator("#search").fill("")
+                assert live.evaluate("pins.getLayers().length")>0
+                print("Live map passed: mapped listings, grouped pins, popup, fit, nationwide and search synchronization.",visible_count)
             print("Live staged browser:",live.locator("#status").inner_text())
             print("Live staged cards under budget:",cards.count())
             if os.getenv("REQUIRE_REAL_MATCH")=="1":
