@@ -91,7 +91,7 @@ def layout(s):
     s=re.sub(r"(?i)\bW\s*[/&]\s*D\b","washer/dryer",s)
     if re.search(r"\b(?:one|single|1)\s+(?:private\s+)?bedroom\b|\b(?:bath and a half|1\.5 baths|half bathroom)\b|\b(?:no|without)\s+(?:washer|laundry)\b",s,re.I):
         return {"status":"mismatch"}
-    if re.search(r"(?i)\b(?:washer\s*[/&-]\s*dryer|laundry)\s*(?:prep|available|hookups?)?\s*[:|]\s*(?:no|false|optional)\b|\b(?:1\.5|one and a half)\s+bath|\bhalf bath\b",s):
+    if re.search(r"(?i)\b(?:washer\s*[/&-]\s*dryer|laundry)\s*(?:prep|available|hookups?)?\s*[:|]\s*(?:no|false|optional)\b|\b(?:1\.5|one and a half)\s+bath|\bhalf bath\b|\b(?:number of\s+)?full\s+bath(?:room)?s?\s*[:|]\s*1\b|\b(?:number of\s+)?bedrooms?\s*[:|]\s*1\b",s):
         return {"status":"mismatch"}
     s=re.sub(r"(?i)\b(?:number of )?full bath(?:room)?s?\s*[:|]\s*2\b","two full baths",s)
     s=re.sub(r"(?i)washer\s*[/&-]\s*dryer\s+prep\s*[:|]\s*yes\b","washer/dryer prep",s)
