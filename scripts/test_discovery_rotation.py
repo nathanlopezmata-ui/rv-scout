@@ -31,6 +31,18 @@ class FreshDiscovery(unittest.TestCase):
   self.assertEqual(ep.parse_offer(x,"",raw,x["title"])["price"],24500)
   data["@type"]="https://schema.org/ItemList"
   self.assertIsNone(ep.exact_product(x,'<script type="application/ld+json">'+json.dumps(data)+'</script>'))
+ def test_exact_product_price_specification(self):
+  x=lead(stock="100")
+  product={"@type":"Product","name":x["title"],"sku":"100","url":x["url"],"offers":{"@type":"Offer","priceCurrency":"USD","availability":"https://schema.org/InStock","priceSpecification":{"@type":"https://schema.org/UnitPriceSpecification","price":24500,"priceCurrency":"USD"}}}
+  raw='<script type="application/ld+json">'+json.dumps(product)+'</script>'
+  self.assertEqual(ep.parse_offer(x,"",raw,x["title"])["price"],24500)
+  product["offers"]["priceSpecification"]["billingDuration"]="P1M"
+  raw='<script type="application/ld+json">'+json.dumps(product)+'</script>'
+  self.assertIsNone(ep.parse_offer(x,"",raw,x["title"])["price"])
+  product["offers"]["priceSpecification"].pop("billingDuration")
+  product["offers"]["price"]=26000
+  raw='<script type="application/ld+json">'+json.dumps(product)+'</script>'
+  self.assertIsNone(ep.parse_offer(x,"",raw,x["title"])["price"])
  def test_budget_boundary_not_changed(self):
   self.assertEqual(ep.TRACKED[:2],("Salem Hemisphere 356QB","Wildwood Heritage Glen 356QB"))
   self.assertEqual(len(ep.TRACKED),10)
