@@ -23,26 +23,43 @@ def main():
     q.REVIEWED={k:{kind:(v[kind],v["source"]) for kind in q.KINDS} for k,v in REFERENCE.items()}
     for m,t,u in q.SEEDS:
         d["leads"].setdefault(u,{"model":m,"title":t,"url":u,"snippet":"","history":[],"first_seen":q.STAMP,"last_seen":q.STAMP})
-    # Keep all discovered leads, but only release fresh complete records.
-    for x in d["leads"].values():x["publish_ready"]=False
+    # Retain independently verified complete records until their evidence expires.
+    # Rechecked records are invalidated immediately before the fresh scrape.
+    for x in d["leads"].values():
+        x["publish_ready"]=bool(x.get("publish_ready") and x.get("price_evidence")=="seller_page" and q.fresh(x.get("price_checked")) and x.get("layout",{}).get("status")=="match" and x.get("availability")!="unavailable" and x.get("indexed_status")!="unavailable" and 5000<=(x.get("price") or 0)<=35000 and set(x.get("verified_gallery",{}))==set(q.KINDS) and all(q.fresh(v.get("checked")) for v in x["verified_gallery"].values()))
     targets=[]
     for m,t,u in (q.SEEDS[2],q.SEEDS[0]):
-        targets.append(d["leads"][u])
+        x=d["leads"][u]
+        if x.get("availability")!="unavailable" and x.get("indexed_status")!="unavailable":targets.append(x)
     # Next passes may select up to 12 offers across all tracked models.
     if os.getenv("FOCUSED_TEST")!="1":
         pools={m:[] for m in MODELS}
         for x in sorted(d["leads"].values(),key=lambda x:(not(0<(x.get("price") or x.get("indexed_price") or 0)<=35000),x.get("full_page_checked",""))):
-            if x in targets or x.get("model") not in pools or x.get("availability")=="unavailable":continue
+            if x in targets or x.get("model") not in pools or x.get("availability")=="unavailable" or x.get("indexed_status")=="unavailable":continue
             if q.identity(x,x.get("title","")) and q.individual(x):pools[x["model"]].append(x)
         while len(targets)<12 and any(pools.values()):
             for m in MODELS:
                 if len(targets)>=12:break
                 if pools[m]:targets.append(pools[m].pop(0))
     report=[]
+    month=q.NOW.strftime("%Y-%m")
+    slot=q.NOW.strftime("%Y-%m-%d")+str(q.NOW.hour//12)
+    ledger=d.setdefault("firecrawl_credits",{})
+    ledger.setdefault(month,0)
+    if os.getenv("FOCUSED_TEST")!="1" and d.get("firecrawl_slot")==slot:
+        print("Firecrawl already ran in this search slot; retain fresh inventory.")
+        q.PATH.write_text(json.dumps(d,indent=2));return
+    d["firecrawl_slot"]=slot
     try:
         for x in targets:
             row={"title":x["title"],"url":x["url"]};report.append(row)
+            if ledger[month]>=850:
+                row["error"]="monthly_scan_cap";break
+            ledger[month]+=1
+            q.PATH.write_text(json.dumps(d,indent=2))
+            x["publish_ready"]=False
             data,error=pilot.scrape(x["url"],key)
+            x["full_page_checked"]=q.STAMP
             if error:
                 row["error"]=error
                 if error in ("api_http_401","api_http_402","api_http_403","api_http_429"):break
@@ -76,6 +93,7 @@ def main():
             row.update(candidate_count=len(candidates),gallery_categories=list(g),downloads=[{"url":u,**v} for u,v in details.items()])
             q.apply_evidence(x,parsed,"firecrawl_full_page")
             x["individual"]=True;x["last_seen"]=q.STAMP
+            x["indexed_status"]=parsed["availability"]
             if set(g)==set(q.KINDS) and x.get("price_evidence")=="seller_page":
                 x["verified_gallery"]=g;x["publish_ready"]=True
             row["publish_ready"]=x["publish_ready"]
