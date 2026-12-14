@@ -1,4 +1,4 @@
-name: RV Scout full refresh acceptance test
+name: RV Scout full refresh and live map acceptance test
 on:
   push:
     branches: [full-page-evidence-rebuild]
@@ -34,7 +34,7 @@ jobs:
         env:
           REQUIRE_REAL_MATCH: '1'
         run: python3 scripts/check_publication.py
-      - name: Verify browser and stock photo fallback
+      - name: Verify browser, actual map and stock photo fallback
         if: success() || failure()
         env:
           REQUIRE_REAL_MATCH: '1'
