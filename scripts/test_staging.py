@@ -96,3 +96,11 @@ class Staging(unittest.TestCase):
                 result,err=direct_pages.fetch(url)
                 self.assertEqual(bool(result),success)
                 self.assertEqual(get.call_count,2 if success else 1)
+    def test_marketplace_unit(self):
+        x=dict(self.x,url="https://www.rvusa.com/unit-111")
+        name=self.title.removeprefix("Used ")
+        raw=f"# {name}\n## Used Fifth Wheel in Clayton, Delaware, 19938\nUsed {name} available in Clayton, Delaware\n### Unit Specs\nStock #STK111\nPrice $44,000\nSale Price $33,000\n### Similar Units From Dealer\nSale Price $23,000"
+        result=e.parse_offer(x,raw,"",name)
+        self.assertEqual((result["price"],result["availability"]),(33000,"advertised_available"))
+        self.assertEqual(e.parse_offer(x,raw.replace("available in","not available in"),"",name)["availability"],"unavailable")
+        self.assertIsNone(e.parse_offer(x,raw.replace("Used Fifth","New Fifth"),"",name))

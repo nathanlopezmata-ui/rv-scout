@@ -3,10 +3,7 @@ on:
   push:
     branches: [full-page-evidence-rebuild]
     paths:
-      - 'scripts/evidence_pipeline.py'
-      - 'scripts/firecrawl_inventory.py'
-      - 'scripts/test_discovery_rotation.py'
-      - 'scripts/test_map_locations.cjs'
+      - 'scripts/**'
       - 'site/index.html'
       - '.github/workflows/offline-discovery.yml'
 permissions:
@@ -21,5 +18,5 @@ jobs:
       - name: Compile and test without paid APIs
         run: |
           python3 -m compileall -q scripts
-          python3 scripts/test_discovery_rotation.py
+          python3 -m unittest discover -s scripts
           node scripts/test_map_locations.cjs

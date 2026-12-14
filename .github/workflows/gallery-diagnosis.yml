@@ -5,6 +5,7 @@ on:
     paths: ['.github/workflows/gallery-diagnosis.yml']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: rv-scout-gallery-diagnosis
   cancel-in-progress: false
@@ -14,20 +15,34 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Find recent evidence from this staging workflow
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/reference-release-test.yml/runs?branch=full-page-evidence-rebuild&event=push&status=completed&per_page=10" --jq '.workflow_runs[].id')
+          for run in $runs; do
+            found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name=="full-refresh-release-evidence" and .expired==false) | .id')
+            if [[ "$found" =~ ^[0-9]+$ ]]; then
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
+      - name: Recover prior discovery ledger and access exclusions
+        if: steps.previous.outputs.run
+        uses: actions/download-artifact@v4
+        with:
+          name: full-refresh-release-evidence
+          run-id: ${{ steps.previous.outputs.run }}
+          github-token: ${{ github.token }}
+          path: prior
+      - name: Reuse inventory data only
+        if: steps.previous.outputs.run
+        run: cp prior/site/inventory.json site/inventory.json
       - name: Install diagnostic dependencies
         run: |
-          python3 -m pip install --quiet Pillow beautifulsoup4 "transformers>=4.48,<5"
-          python3 -m pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
-      - name: Validate two dealer galleries only
-        env:
-          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
-        run: |
-          python3 -m compileall -q scripts
-          python3 scripts/pilot_gallery.py
-      - name: Preserve diagnostic report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: gallery-diagnostics
-          path: gallery-diagnostics.json
-          retention-days: 7
+          python3 -m pip install --quiet Pillow beautifulsoup4 playwright
+          python3 -m playwright install chromium --with-deps
+      - name: Test independent image downloads and browser rendering without API credits
+        run: python3 scripts/check_source_images.py

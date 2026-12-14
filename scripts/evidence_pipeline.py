@@ -30,7 +30,7 @@ def eligible(x):
     if re.match(r"^(?:aws-test|staging|stage|dev|test|qa)[.-]",dealer_host(x["url"])):return False
     if any(dealer_host(x["url"])==host or dealer_host(x["url"]).endswith("."+host) for host in NON_DEALERS):return False
     if not re.search(r"\bused\b|\bpre[- ]owned\b",t,re.I):
-        if not (re.search(r"(?i)\b(?:stock\s*#|RV for Sale in)",t) and
+        if not (re.search(r"(?i)\b(?:stock\s*#|RV for Sale in|full bath(?:room)?s?)",t) and
                 re.search(r"(?i)\b(?:used|pre[- ]owned)\b",x.get("snippet","")+" "+u.path)):return False
     if re.search(r"\b(?:sold|inventory|floorplans|specifications|rvs for sale|campers for sale|values)\b",t,re.I):return False
     if x.get("availability")=="unavailable" or x.get("indexed_status")=="unavailable":
@@ -106,6 +106,8 @@ def exact_product(x,raw_html,stock=""):
 
 def parse_offer(x,raw,raw_html,title):
     """Use page text first, then exact-product structured evidence for missing fields."""
+    if dealer_host(x["url"])=="rvusa.com":
+        raw=marketplace_sections(x,raw)
     base=q.listing_sections(x,raw,title)
     # A title, canonical fetched URL, and exact product/stock binding are all required.
     if not (q.identity(x,title) or base):return None
@@ -262,3 +264,22 @@ def inventory_links(source,markdown):
 
 def sold_notice(text):
     return bool(re.search(r"(?im)^\s*(?:[#>* -]+\s*)?(?:sold(?:!+|\s*[-:|]|\s*$)|sale pending\b|pending sale\b|no longer available\b)",text))
+
+def marketplace_sections(x,raw):
+    """RVUSA puts condition and location on the line below the exact heading."""
+    main=re.split(r"(?im)^\s*(?:#+\s*)?(?:similar units|recommended listings|related rvs|more rvs from)\b",raw,maxsplit=1)[0]
+    heading=re.search(r"(?im)^#{1,3}\s+([^\n]+)\n\s*(?:#{1,3}\s*)?Used (?:Fifth Wheel|Travel Trailer|Destination Trailer) in ([^\n]+)",main)
+    if not heading or not q.identity(x,heading[1]):return raw
+    region=heading[2].split(",")
+    if len(region)<2:return raw
+    city,state=[v.strip() for v in region[:2]]
+    if not re.fullmatch(r"[A-Za-z .'’-]{2,45}",city) or not re.fullmatch(r"[A-Za-z ]{2,25}",state):return raw
+    body=main[heading.end():]
+    # Only a complete seller assertion about this exact unit can imply availability.
+    status=""
+    for line in body[:2000].splitlines():
+        if q.identity(x,line) and re.match(r"(?i)^Used 20\d\d ",line) and re.search(
+                r"(?i)(?<!not )\bavailable in "+re.escape(city)+r",\s*"+re.escape(state)+r"\b",line):
+            status="Status: Available"
+            break
+    return f"# Used {heading[1]}\nLocation: {city}, {state}\n{status}\n{body}"
