@@ -1,0 +1,49 @@
+name: RV Scout Firecrawl pilot
+on:
+  push:
+    branches: [full-page-evidence-rebuild]
+    paths: ['.github/workflows/firecrawl-pilot.yml']
+permissions:
+  contents: read
+concurrency:
+  group: rv-scout-firecrawl-pilot
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm secret is configured without printing it
+        env:
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+        run: |
+          if [ -z "$FIRECRAWL_API_KEY" ]; then
+            echo "::error::FIRECRAWL_API_KEY repository secret is missing"
+            exit 1
+          fi
+          echo "Firecrawl secret configured"
+      - name: Install image verification dependencies
+        run: |
+          python3 -m pip install --quiet Pillow "transformers>=4.48,<5"
+          python3 -m pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: rv-scout-clip-bfc19449
+      - name: Run regression checks
+        run: |
+          python3 -m compileall -q scripts
+          python3 scripts/test_research_full.py
+      - name: Benchmark twenty individual dealer pages
+        env:
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+        run: python3 scripts/benchmark_firecrawl.py
+      - name: Save benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firecrawl-benchmark
+          path: firecrawl-benchmark.json
+          if-no-files-found: warn
+          retention-days: 7
