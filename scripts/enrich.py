@@ -249,7 +249,7 @@ def main():
         if new and (not x.get("history") or x["history"][-1]["price"]!=new):
             x.setdefault("history",[]).append({"date":NOW.isoformat(),"price":new})
         candidates.append(x)
-    candidates.sort(key=lambda x:(0 if x.get("price") and x["price"]<30000 else 1,0 if "356QB" in x.get("model","") else 1))
+    candidates.sort(key=lambda x:(0 if x.get("price") and x["price"]<=35000 else 1,0 if "356QB" in x.get("model","") else 1))
     attempts=0
     for x in candidates:
         if attempts>=24:
@@ -405,7 +405,7 @@ def rebuild():
         elif not fresh(x.get("availability_checked")) or x.get("availability_evidence") not in ("seller_page","seller_page_extract"):
             x["availability"]="unconfirmed"
         candidates.append(x)
-    candidates.sort(key=lambda x:(not(0<(x.get("price") or 0)<30000), "356QB" not in x.get("model",""),x.get("availability_checked") or ""))
+    candidates.sort(key=lambda x:(not(0<(x.get("price") or 0)<=35000), "356QB" not in x.get("model",""),x.get("availability_checked") or ""))
     attempts=0
     for x in candidates:
         if attempts>=36: break
