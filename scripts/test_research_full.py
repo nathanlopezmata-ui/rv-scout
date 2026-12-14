@@ -42,6 +42,9 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(q.layout("Two full baths. Master bedroom. Sofa bed. Washer/dryer prep.")["status"],"unknown")
         self.assertEqual(q.layout("Two full bathrooms. Front master bedroom. Private, walk-through rear bunkhouse. Washer/dryer combo installed.")["status"],"match")
         self.assertEqual(q.layout("Two full baths. Front master bedroom. Private bunkhouse.")["status"],"unknown")
+        self.assertEqual(q.layout("Two full baths. Front master bedroom. Private bunkhouse. Washer/dryer prep. Full Bathrooms | 1")["status"],"mismatch")
+        self.assertEqual(q.layout("Two full baths. Front master bedroom. Private bunkhouse. Washer/dryer prep. Bedrooms: 1")["status"],"mismatch")
+        self.assertEqual(q.layout("Full Bathrooms: 2. Front master bedroom. Private bunkhouse. Washer/dryer prep.")["status"],"match")
     def test_source_images(self):
         raw="""![Image #1 - Used 2017 Forest River Sierra 381RBOK - Stock #20114A](https://example.com/unit_photo_1.jpg)
 ![Image #2 - Used 2017 Forest River Sierra 381RBOK - Stock #20115A](https://example.com/unit_photo_wrongstock.jpg)
