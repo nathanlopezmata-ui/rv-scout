@@ -1,0 +1,144 @@
+"""Reusable source-evidence and scheduling logic; no listing-specific assumptions."""
+from collections import defaultdict
+from urllib.parse import urlsplit
+import re, json, html as html_lib
+from bs4 import BeautifulSoup
+import research_full as q
+from enrich import Metadata, nodes, image_values
+
+TRACKED=("Salem Hemisphere 356QB","Wildwood Heritage Glen 356QB","Coachmen Chaparral 367BH","Palomino Puma 39DBT","Forest River Sierra 381RBOK","Keystone Avalanche 395BH","Heartland Milestone 386BH","Forest River Sabre 38DBQ","Forest River Sandpiper 383RBLOK","Keystone Avalanche 396BH")
+
+def infer_model(title):
+    """Only infer a model from a specific year/brand/trim in the listing title."""
+    for model in TRACKED:
+        if q.identity({"title":title,"model":model},title):
+            return model
+    m=re.search(r"\b(?:19|20)\d{2}\s+((?:Forest River|Keystone|Coachmen|Palomino|Heartland|Grand Design|Jayco|Dutchmen|CrossRoads|KZ|Alliance|DRV|Winnebago|Open Range|Highland Ridge|Prime Time|East to West)\s+(?:RV\s+)?[A-Za-z][A-Za-z0-9 -]{1,65}?)\s+(\d{2,4}[A-Z]{2,8})(?![A-Z0-9])",title,re.I)
+    if not m:return None
+    brand=re.sub(r"\bRV\b","",m.group(1),flags=re.I)
+    return " ".join(brand.split())+" "+m.group(2).upper()
+
+def eligible(x):
+    u=urlsplit(x.get("url",""))
+    t=x.get("title","")
+    if u.scheme!="https" or not u.hostname or not q.identity(x,t):return False
+    if not re.search(r"\bused\b|\bpre[- ]owned\b",t,re.I):return False
+    if re.search(r"\b(?:sold|inventory|floorplans|specifications|rvs for sale|campers for sale|values)\b",t,re.I):return False
+    if x.get("availability")=="unavailable" or x.get("indexed_status")=="unavailable":
+        return not q.fresh(x.get("full_page_checked"),168) and bool(x.get("last_seen")) and q.fresh(x.get("last_seen"),48)
+    return True
+
+def choose_targets(leads,limit=12):
+    """Refresh expiring ready cards, then rotate across models and hosts."""
+    pools=defaultdict(list)
+    for x in leads:
+        if x.get("model")=="Discovery":
+            model=infer_model(x.get("title",""))
+            if model:x["model"]=model
+        if not eligible(x) or q.fresh(x.get("full_page_checked"),10):continue
+        pools[x["model"]].append(x)
+    def rank(x):
+        p=x.get("price") or x.get("indexed_price") or 0
+        known=0 if 0<p<=35000 else 1 if not p else 2
+        return (known,x.get("full_page_checked") or "",x.get("url",""))
+    for p in pools.values():p.sort(key=rank)
+    ready=sorted([x for p in pools.values() for x in p if x.get("publish_ready") and not q.fresh(x.get("price_checked"),24)],key=lambda x:x.get("price_checked") or "")
+    selected=ready[:min(4,limit)]
+    for x in selected:pools[x["model"]].remove(x)
+    # First select each model once. Prioritize pinned models, then rotate older work.
+    while len(selected)<limit and any(pools.values()):
+        order=sorted((m for m in pools if pools[m]),key=lambda m:(m not in TRACKED[:2],pools[m][0].get("full_page_checked") or "",m))
+        for m in order:
+            if len(selected)>=limit:break
+            used_hosts={urlsplit(x["url"]).hostname for x in selected}
+            p=pools[m]
+            best=min(range(len(p)),key=lambda i:(rank(p[i])[0],urlsplit(p[i]["url"]).hostname in used_hosts,rank(p[i])[1:]))
+            selected.append(p.pop(best))
+    return selected
+
+def exact_product(x,raw_html,stock=""):
+    """Require a unique matching Product/Vehicle, stock or canonical URL binding."""
+    parser=Metadata();parser.feed(raw_html)
+    expected=stock or q.expected_stock(x)
+    products=[]
+    url=urlsplit(x["url"])
+    for block in parser.blocks:
+        try:obj=json.loads(block)
+        except (ValueError,TypeError):continue
+        for n in nodes(obj):
+            types=n.get("@type",[])
+            if isinstance(types,str):types=[types]
+            if not set(types)&{"Product","Vehicle","Car","IndividualProduct","MotorizedBicycle"}:continue
+            name=str(n.get("name",""))
+            if not q.identity(x,name):continue
+            sku=str(n.get("sku") or n.get("productID") or "").upper()
+            link=urlsplit(str(n.get("url") or ""))
+            same_url=bool(link.path and (not link.hostname or link.hostname.removeprefix("www.")==(url.hostname or "").removeprefix("www.")) and link.path.rstrip("/")==url.path.rstrip("/"))
+            if expected and sku!=expected and not (same_url and not sku):continue
+            if not (same_url or (expected and sku==expected)):continue
+            products.append((sku or expected,n))
+    # Duplicated JSON-LD nodes are fine; conflicting products are not.
+    unique={json.dumps(n,sort_keys=True):(sku,n) for sku,n in products}
+    return next(iter(unique.values())) if len(unique)==1 else None
+
+def parse_offer(x,raw,raw_html,title):
+    """Use page text first, then exact-product structured evidence for missing fields."""
+    base=q.listing_sections(x,raw,title)
+    # A title, canonical fetched URL, and exact product/stock binding are all required.
+    if not (q.identity(x,title) or base):return None
+    product=exact_product(x,raw_html,base["stock"] if base else "")
+    if not product:return base
+    sku,n=product
+    if not sku:return base
+    offers=n.get("offers",[])
+    if isinstance(offers,dict):offers=[offers]
+    prices=set();statuses=set()
+    for offer in offers:
+        if not isinstance(offer,dict):continue
+        statuses.add(str(offer.get("availability","")).split("/")[-1].lower())
+        if offer.get("priceCurrency")!="USD":continue
+        try:
+            value=float(str(offer.get("price","")).replace(",",""))
+            if value.is_integer() and 1<=value<=200000:prices.add(int(value))
+        except (ValueError,TypeError):pass
+    if not base:
+        base={"stock":sku,"price":None,"price_quote":None,"layout":{"status":"unknown"},"availability":"unconfirmed","core":raw,"offer":""}
+    if statuses&{"soldout","outofstock","discontinued","preorder","presale"}:
+        base["availability"]="unavailable"
+    elif base["availability"]!="unavailable" and statuses&{"instock","limitedavailability"}:
+        base["availability"]="advertised_available"
+    if len(prices)==1:
+        p=next(iter(prices))
+        if not base["price"]:
+            base["price"]=p;base["price_quote"]="Exact-stock USD structured offer"
+        elif base["price"]!=p:
+            base["price"]=None;base["price_quote"]="Conflicting visible and structured prices"
+    elif len(prices)>1:
+        base["price"]=None;base["price_quote"]="Conflicting structured prices"
+    desc=html_lib.unescape(re.sub(r"<[^>]+>"," ",str(n.get("description") or "")))
+    extras=[]
+    properties=n.get("additionalProperty") or []
+    if isinstance(properties,dict):properties=[properties]
+    for prop in properties:
+        if isinstance(prop,dict):extras.append(str(prop.get("name",""))+" | "+str(prop.get("value","")))
+    alt=q.layout(desc+"\n"+"\n".join(extras))
+    if alt["status"]=="mismatch":base["layout"]=alt
+    elif base["layout"]["status"]=="unknown" and alt["status"]=="match":base["layout"]=alt
+    return base
+
+def identity_key(x):
+    yr=re.search(r"\b(?:19|20)\d{2}\b",x.get("title",""))
+    return yr.group()+"|"+x["model"] if yr else ""
+
+def reference_sources(x,catalog,leads):
+    """Build a reusable exact-year/model source set; no listing-specific URLs."""
+    key=identity_key(x)
+    entry=catalog.setdefault(key,{})
+    found=[]
+    for u in entry.get("source_pages",[]):
+        if u!=x["url"] and u not in found:found.append(u)
+    for other in leads:
+        u=other.get("url","")
+        if u==x["url"] or u in found or identity_key(other)!=key:continue
+        if q.identity(x,other.get("title","")) and other.get("stock_number") and other.get("price_evidence")=="seller_page":found.append(u)
+    return found[:10]
