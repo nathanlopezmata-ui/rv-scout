@@ -18,10 +18,16 @@ def infer_model(title):
     brand=re.sub(r"\bRV\b","",m.group(1),flags=re.I)
     return " ".join(brand.split())+" "+m.group(2).upper()
 
+def dealer_host(url):
+    """Normalize www/mobile host aliases; reject nonproduction staging endpoints."""
+    host=(urlsplit(url).hostname or "").lower().rstrip(".")
+    return re.sub(r"^(?:www|m)\\.", "", host)
+
 def eligible(x):
     u=urlsplit(x.get("url",""))
     t=x.get("title","")
     if u.scheme!="https" or not u.hostname or not q.identity(x,t):return False
+    if re.match(r"^(?:aws-test|staging|stage|dev|test|qa)[.-]",dealer_host(x["url"])):return False
     if not re.search(r"\bused\b|\bpre[- ]owned\b",t,re.I):return False
     if re.search(r"\b(?:sold|inventory|floorplans|specifications|rvs for sale|campers for sale|values)\b",t,re.I):return False
     if x.get("availability")=="unavailable" or x.get("indexed_status")=="unavailable":
@@ -55,9 +61,9 @@ def choose_targets(leads,limit=12):
         order=sorted((m for m in pools if pools[m]),key=lambda m:(m not in TRACKED[:2],pools[m][0].get("full_page_checked") or "",m))
         for m in order:
             if len(selected)>=limit:break
-            used_hosts={urlsplit(x["url"]).hostname for x in selected}
+            used_hosts={dealer_host(x["url"]) for x in selected}
             p=pools[m]
-            best=min(range(len(p)),key=lambda i:(rank(p[i])[0],urlsplit(p[i]["url"]).hostname in used_hosts,rank(p[i])[1:]))
+            best=min(range(len(p)),key=lambda i:(rank(p[i])[0],dealer_host(p[i]["url"]) in used_hosts,rank(p[i])[1:]))
             selected.append(p.pop(best))
     return selected
 
