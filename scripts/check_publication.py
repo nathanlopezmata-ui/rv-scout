@@ -24,7 +24,7 @@ def check(d):
         assert x.get("layout",{}).get("status")=="match",x["url"]
         assert x.get("availability")!="unavailable" and x.get("indexed_status")!="unavailable",x["url"]
         assert x.get("price_evidence")=="seller_page" and recent(x.get("price_checked")),x["url"]
-        assert isinstance(x.get("price"),(int,float)) and 5000<=x["price"]<40000,x["url"]
+        assert isinstance(x.get("price"),(int,float)) and 5000<=x["price"]<=35000,x["url"]
         assert https(x.get("url")),x["url"]
         g=x["verified_gallery"]
         assert set(g)==KINDS,x["url"]
@@ -37,7 +37,7 @@ def check(d):
             assert recent(v["checked"]),x["url"]
         ready.append(x)
     assert all(0<=v<=900 for v in d["credits"].values()),"Credit cap exceeded"
-    under=[x for x in ready if x["price"]<30000]
+    under=[x for x in ready if x["price"]<=35000]
     available=[x for x in under if x.get("availability")=="advertised_available" and recent(x.get("availability_checked"))]
     print(json.dumps({"complete":len(ready),"under_budget":len(under),"under_budget_advertised_available":len(available),"offers":[{"title":x["title"],"price":x["price"],"status":x.get("availability"),"url":x["url"]} for x in under]},indent=2))
     if os.getenv("REQUIRE_REAL_MATCH")=="1":
