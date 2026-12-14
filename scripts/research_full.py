@@ -287,6 +287,14 @@ def gallery(x,candidates,catalog=None):
     # Same-year model references come from exact-identity pages, never the listing of another trim.
     if catalog and not all(k in result for k in KINDS):
         entry=catalog.get(identity_key,{})
+        # Previously verified photos are model-year reference images, never unit condition.
+        # Require byte identity and the original source before reusing classification.
+        for kind,item in entry.get("verified_reference",{}).items():
+            if kind in result or kind not in KINDS:continue
+            if not item.get("source") or not item.get("url") or not item.get("classification"):continue
+            blob=image_bytes(item["url"])
+            if blob and blob[1]==item.get("sha256"):
+                accept(kind,item["url"],item["source"],"reference",item["classification"],blob,item.get("classification_confidence"))
         for src in entry.get("source_pages",[])[:3]:
             if src==x["url"]:continue
             extra=source_images(x,"","",[],source=src)
