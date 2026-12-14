@@ -1,0 +1,46 @@
+name: RV Scout seller price audit
+on:
+  push:
+    branches: [full-page-evidence-rebuild]
+    paths: ['.github/workflows/price-audit.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rv-scout-price-audit
+  cancel-in-progress: false
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find recent evidence from this staging workflow
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/reference-release-test.yml/runs?branch=full-page-evidence-rebuild&event=push&status=completed&per_page=10" --jq '.workflow_runs[].id')
+          for run in $runs; do
+            found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name=="full-refresh-release-evidence" and .expired==false) | .id')
+            if [[ "$found" =~ ^[0-9]+$ ]]; then
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
+      - name: Recover prior discovery ledger and access exclusions
+        if: steps.previous.outputs.run
+        uses: actions/download-artifact@v4
+        with:
+          name: full-refresh-release-evidence
+          run-id: ${{ steps.previous.outputs.run }}
+          github-token: ${{ github.token }}
+          path: prior
+      - name: Reuse inventory data only
+        if: steps.previous.outputs.run
+        run: cp prior/site/inventory.json site/inventory.json
+      - name: Check unresolved seller prices without search credits or writes
+        run: |
+          python3 -m pip install --quiet Pillow beautifulsoup4
+          python3 scripts/price_audit.py
