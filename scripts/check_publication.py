@@ -59,7 +59,7 @@ def check(d):
         report=json.loads(Path("reference-pilot-report.json").read_text())
         from evidence_pipeline import dealer_host,listing_key,identity_key
         extracted=[r for r in report if r.get("retrieved")]
-        assert len({r["model"] for r in extracted})>=5,"Insufficient retrieved models"
+        assert len({r["model"].casefold() for r in extracted})>=5,"Insufficient retrieved models"
         assert len({dealer_host(r["url"]) for r in extracted})>=3,"Insufficient retrieved hosts"
         assert all("manually reviewed" not in v["classification"] for x in ready for v in x["verified_gallery"].values())
         seed_stocks={(identity_key({"model":m,"title":t}),expected_stock({"title":t})) for m,t,_ in SEEDS}

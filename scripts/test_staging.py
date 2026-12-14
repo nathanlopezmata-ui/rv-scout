@@ -104,3 +104,18 @@ class Staging(unittest.TestCase):
         self.assertEqual((result["price"],result["availability"]),(33000,"advertised_available"))
         self.assertEqual(e.parse_offer(x,raw.replace("available in","not available in"),"",name)["availability"],"unavailable")
         self.assertIsNone(e.parse_offer(x,raw.replace("Used Fifth","New Fifth"),"",name))
+    def test_publication_guards(self):
+        import check_publication as pub
+        import os
+        with patch.dict(os.environ,{"REQUIRE_REAL_MATCH":"1"}):
+            with self.assertRaisesRegex(AssertionError,"No actual"):
+                pub.check({"leads":{},"credits":{}})
+        with self.assertRaisesRegex(AssertionError,"Firecrawl cap"):
+            pub.check({"leads":{},"credits":{},"firecrawl_credits":{"month":851}})
+        with self.assertRaisesRegex(AssertionError,"Credit cap"):
+            pub.check({"leads":{},"credits":{"month":901}})
+    def test_repeat_catalog_digest(self):
+        item={"url":"https://media.example/1.png","source":"https://dealer.example/item","classification":"visual category model","sha256":"abc"}
+        catalog={e.identity_key(self.x):{"verified_reference":{"interior":item,"exterior":item}}}
+        with patch.object(q,"image_bytes",return_value=(None,"abc",23)),patch.object(q,"REVIEWED",{}):
+            self.assertEqual(len(q.gallery(self.x,[],catalog)),1)

@@ -105,7 +105,10 @@ def main():
                 assert "Price unverified" not in card.inner_text()
             if os.getenv("REQUIRE_REAL_MATCH")=="1":
                 live.wait_for_function("mapReady && cityReady && !cityError",timeout=45000)
-                live.wait_for_function("pins.getLayers().length > 0",timeout=20000)
+                print("Loaded real cards",cards.count(),"expected",len(actual),flush=True)
+                assert live.locator("#cards article").count()>0,"No confirmed listing survived the browser checks"
+                assert cards.count()==len(actual),"Browser withheld at least one published gallery"
+                assert live.evaluate("pins.getLayers().length > 0"),"No verified locations on actual cards"
                 assert live.locator("#rv-map .leaflet-container, #rv-map.leaflet-container").count()==1
                 assert live.locator("#rv-map").bounding_box()["height"]>=250
                 visible_count=live.evaluate("visible.filter(x=>x.loc).length")
