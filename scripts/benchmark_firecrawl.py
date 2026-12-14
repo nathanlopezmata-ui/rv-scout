@@ -88,7 +88,8 @@ def main():
     d=json.loads(Path("site/inventory.json").read_text())
     key=os.getenv("FIRECRAWL_API_KEY","").strip()
     # Anonymous mode is a limited pilot; account mode is a single 20-page benchmark.
-    limit=20 if key else 5
+    if not key:raise SystemExit("FIRECRAWL_API_KEY is missing; add the repository Actions secret.")
+    limit=20
     items=[{"model":m,"title":t,"url":u} for m,t,u in q.SEEDS]
     known={x["url"] for x in items}
     for x in sorted(d["leads"].values(),key=lambda x:(not(0<(x.get("price") or 0)<30000),x.get("model",""))):
@@ -107,7 +108,7 @@ def main():
             else:row=inspect(x,data)
             rows.append(row)
             print(json.dumps({k:v for k,v in row.items() if k!="gallery"}),flush=True)
-            if error in ("api_http_401","api_http_402","api_http_429"):break
+            if error in ("api_http_401","api_http_402","api_http_403","api_http_429"):break
             time.sleep(6.2)
     finally:
         report["summary"]={"attempted":len(rows),"retrieved":sum(bool(x.get("retrieved")) for x in rows),"priced":sum(bool(x.get("price")) for x in rows),"complete_under_budget":sum(x.get("status")=="complete" and 0<x.get("price",0)<30000 for x in rows),"complete_available_under_budget":sum(x.get("status")=="complete" and x.get("availability")=="advertised_available" and 0<x.get("price",0)<30000 for x in rows)}
