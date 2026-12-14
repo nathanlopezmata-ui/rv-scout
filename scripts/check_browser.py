@@ -25,7 +25,7 @@ def main():
     address=f"http://127.0.0.1:{server.server_port}/"
     try:
         with sync_playwright() as p:
-            browser=p.chromium.launch(headless=True)
+            browser=p.chromium.launch(headless=True,executable_path=os.getenv("CHROMIUM_PATH"))
             page=browser.new_page()
             errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
             a,b,c,d,e=[fixture(i) for i in range(1,6)]
@@ -84,7 +84,11 @@ def main():
                 live.evaluate("pins.getLayers()[0].openPopup()")
                 assert live.locator(".leaflet-popup-content a").count()>0
                 live.locator("#map-fit").click()
-                live.locator("#nationwide").click()
+                for width in (1280,390):
+                    live.set_viewport_size({"width":width,"height":850})
+                    live.locator("#nationwide").click()
+                    assert live.evaluate("pins.getLayers().every(p=>map.getBounds().contains(p.getLatLng())) && [[18.9,-155],[71.5,-169],[24.4,-81],[47.5,-66.8]].every(p=>map.getBounds().contains(p))")
+                live.wait_for_function("!!document.querySelector('#rv-map img.leaflet-tile-loaded')",timeout=15000)
                 live.locator("#search").fill("NO-MATCH-TEST-989898")
                 assert live.evaluate("pins.getLayers().length")==0
                 live.locator("#search").fill("")
@@ -93,6 +97,8 @@ def main():
             print("Live staged browser:",live.locator("#status").inner_text())
             print("Live staged cards under budget:",cards.count())
             if os.getenv("REQUIRE_REAL_MATCH")=="1":
+                assert live.locator("#cards article").count()>0,"No confirmed card"
+                assert live.evaluate("visible.some(x=>verified(x)&&x.loc)"),"No confirmed pin"
                 assert cards.count()>0,"No actual under-budget listing survived live image loading. Do not deploy."
             browser.close()
     finally:server.shutdown()

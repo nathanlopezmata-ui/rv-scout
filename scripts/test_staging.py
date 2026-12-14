@@ -1,0 +1,41 @@
+import json,unittest
+from unittest.mock import patch
+import evidence_pipeline as e, research_full as q, pilot_gallery as pg, direct_pages
+from test_evidence_pipeline import unit
+
+class Staging(unittest.TestCase):
+    def setUp(self):
+        self.x=unit(e.TRACKED[0],111)
+        self.title=self.x["title"]
+    def test_boundary(self):
+        self.assertFalse(q.identity(self.x,self.title.replace("356QB","356QBX")))
+        self.assertTrue(q.identity(self.x,self.title.replace("356QB","356-QB")))
+    def test_room(self):
+        for s in ["Private bedroom. Two full bathrooms. W/D prep.","Two bedrooms. Two full baths. W/D prep | No"]:
+            self.assertNotEqual(q.layout(s)["status"],"match")
+    def test_truncate(self):
+        self.assertIsNone(q.listing_sections(self.x,"# "+self.title+"\nSimilar RVs\nStock #STK111"))
+    def test_html(self):
+        html=f"<title>{self.title}</title><main><h1>{self.title}</h1><div>STK: STK111</div><p>Dealer price: $35,000</p><p>In stock</p><h2>Description</h2>Front private bedroom. Private rear bunkhouse. W/D prep.<table><tr><td>Full Baths</td><td>2</td></tr></table></main>"
+        with patch.object(q,"safe",return_value=True),patch.object(q,"allowed",return_value=True),patch.object(q,"get",return_value=html):
+            data,err=direct_pages.fetch(self.x["url"])
+        self.assertIsNone(err)
+        parsed=e.parse_offer(self.x,data["markdown"],html,self.title)
+        self.assertEqual((parsed["price"],parsed["layout"]["status"],parsed["availability"]),(35000,"match","advertised_available"))
+    def test_photos(self):
+        obj={"@type":"Product","url":self.x["url"],"sku":"STK111","name":self.title,"image":[{"contentUrl":"/a.jpg","caption":"Exterior"},{"url":"/b.jpg","caption":"2020 Salem Hemisphere 356QB"}]}
+        html='<script type="application/ld+json">'+json.dumps(obj)+'</script>'
+        self.assertEqual(len(pg.product_photos(self.x,html,"STK111")),1)
+        self.assertFalse(pg.product_photos(self.x,html,"STK222"))
+    def test_architecture_only(self):
+        body=self.title+"\nTwo bedrooms. Two full bathrooms. Washer/dryer prep."
+        facts=e.reference_specs(self.x,self.title,body)
+        self.assertEqual(e.combine_layout(facts)["status"],"unknown")
+        self.assertEqual(e.combine_layout(facts,q.layout("W/D prep"))["status"],"match")
+        self.assertFalse(e.reference_specs(self.x,self.title,body+" 395BH"))
+    def test_seed_alias(self):
+        self.assertFalse(e.holdout_pool([dict(self.x,url=q.SEEDS[0][2]+"?utm_source=copy")]))
+    def test_access(self):
+        with patch.object(q,"safe",return_value=True),patch.object(q,"allowed",return_value=False),patch.object(q,"get") as get:
+            self.assertEqual(direct_pages.fetch(self.x["url"])[1],"access_unavailable")
+            get.assert_not_called()

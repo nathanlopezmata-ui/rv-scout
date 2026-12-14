@@ -34,6 +34,8 @@ def eligible(x):
         # A newer search snippet is not evidence of renewed availability. Require
         # an explicit fresh positive seller-derived status before reconsidering.
         return False
+    if x.get("search_signal",{}).get("status")=="unavailable":return False
+    if re.search(r"(?im)^\s*[#* -]*(?:sold[!. ]*|sale pending|pending sale|no longer available)\s*$",x.get("snippet","")):return False
     return True
 
 def choose_targets(leads,limit=12):
@@ -49,9 +51,10 @@ def choose_targets(leads,limit=12):
         if x.get("last_evidence_error") in ("redirect_or_missing_identity","identity_or_stock_unresolved") and q.fresh(x.get("full_page_checked"),168):continue
         pools[x["model"]].append(x)
     def rank(x):
-        p=x.get("price") or x.get("indexed_price") or 0
+        signal=x.get("search_signal",{})
+        p=signal.get("price") or x.get("price") or x.get("indexed_price") or 0
         known=0 if 0<p<=35000 else 1 if not p else 2
-        return (known,x.get("full_page_checked") or "",x.get("url",""))
+        return (known,signal.get("status")!="advertised_available",signal.get("layout")!="match",not signal,not q.fresh(x.get("last_seen"),6),x.get("full_page_checked") or "",x.get("url",""))
     for p in pools.values():p.sort(key=rank)
     ready=sorted([x for p in pools.values() for x in p if x.get("publish_ready") and not q.fresh(x.get("price_checked"),24)],key=lambda x:x.get("price_checked") or "")
     selected=ready[:min(4,limit)]
@@ -87,7 +90,8 @@ def exact_product(x,raw_html,stock=""):
             if not q.identity(x,name):continue
             sku=str(n.get("sku") or n.get("productID") or "").upper()
             link=urlsplit(str(n.get("url") or ""))
-            same_url=bool(link.path and (not link.hostname or link.hostname.removeprefix("www.")==(url.hostname or "").removeprefix("www.")) and link.path.rstrip("/")==url.path.rstrip("/"))
+            same_url=bool(link.path and (not link.hostname or link.hostname.removeprefix("www.")==(url.hostname or "").removeprefix("www.")) and link.path.rstrip("/")==url.path.rstrip("/") and link.query==url.query)
+            if link.path and not same_url:continue
             if expected and sku!=expected and not (same_url and not sku):continue
             if not (same_url or (expected and sku==expected)):continue
             products.append((sku or expected,n))
@@ -102,6 +106,7 @@ def parse_offer(x,raw,raw_html,title):
     if not (q.identity(x,title) or base):return None
     product=exact_product(x,raw_html,base["stock"] if base else "")
     if not product:return base
+    if not base and (q.stock_from(raw) or q.expected_stock(x)) not in ("",product[0]):return None
     sku,n=product
     if not sku:return base
     offers=n.get("offers",[])
@@ -110,6 +115,7 @@ def parse_offer(x,raw,raw_html,title):
     for offer in offers:
         if not isinstance(offer,dict):continue
         statuses.add(str(offer.get("availability","")).split("/")[-1].lower())
+        if offer.get("billingDuration") or offer.get("billingIncrement"):continue
         if offer.get("priceCurrency")!="USD":continue
         # Some dealer platforms expose the exact asking price only through
         # Offer.priceSpecification. Reject monthly and conflicting prices.
@@ -132,6 +138,8 @@ def parse_offer(x,raw,raw_html,title):
             except (ValueError,TypeError):pass
     if not base:
         base={"stock":sku,"price":None,"price_quote":None,"layout":{"status":"unknown"},"availability":"unconfirmed","core":raw,"offer":""}
+    if re.search(r"(?im)^\s*[#* -]*(?:sold[!. ]*|sale pending|pending sale|no longer available)\s*$",raw):
+        base["availability"]="unavailable"
     if statuses&{"soldout","outofstock","discontinued","preorder","presale"}:
         base["availability"]="unavailable"
     elif base["availability"]!="unavailable" and statuses&{"instock","limitedavailability"}:
@@ -151,8 +159,7 @@ def parse_offer(x,raw,raw_html,title):
     for prop in properties:
         if isinstance(prop,dict):extras.append(str(prop.get("name",""))+" | "+str(prop.get("value","")))
     alt=q.layout(desc+"\n"+"\n".join(extras))
-    if alt["status"]=="mismatch":base["layout"]=alt
-    elif base["layout"]["status"]=="unknown" and alt["status"]=="match":base["layout"]=alt
+    base["layout"]=combine_layout(base["layout"],alt)
     return base
 
 def identity_key(x):
@@ -171,3 +178,47 @@ def reference_sources(x,catalog,leads):
         if u==x["url"] or u in found or identity_key(other)!=key:continue
         if q.identity(x,other.get("title","")) and other.get("stock_number") and other.get("price_evidence")=="seller_page":found.append(u)
     return found[:10]
+
+def listing_key(url):
+    from urllib.parse import parse_qsl
+    p=urlsplit(url)
+    query=tuple(sorted((k,v) for k,v in parse_qsl(p.query) if not k.lower().startswith(("utm_","gclid","fbclid"))))
+    return dealer_host(url),p.path.rstrip("/"),query
+
+def holdout_pool(leads):
+    seeds={listing_key(u) for u in q.SEED_URLS}
+    stocks={(identity_key({"model":m,"title":t}),q.expected_stock({"title":t})) for m,t,_ in q.SEEDS}
+    unique={}
+    for x in leads:
+        key=listing_key(x["url"])
+        if key in seeds or x.get("source_note") or x.get("publish_ready"):continue
+        if (identity_key(x),q.expected_stock(x)) in stocks:continue
+        if key not in unique or x.get("last_seen","")>unique[key].get("last_seen",""):unique[key]=x
+    return list(unique.values())
+
+def search_signal(x,raw):
+    """Rank search copies only. Never promote them to seller evidence."""
+    parsed=q.listing_sections(x,raw,x["title"])
+    if not parsed:return {}
+    return {"status":parsed["availability"],"price":parsed["price"],"layout":parsed["layout"]["status"],
+            "stock":parsed["stock"]}
+
+def seller_locations(offer):
+    return sorted(set(re.findall(r"(?im)^\s*[*#| -]*(?:unit location|location|located (?:at|in))\s*[:|]?\s*([A-Za-z.' -]{2,45},\s*[A-Z]{2})\b",q.clean(offer))))
+
+def combine_layout(*parts):
+    if any(p.get("status")=="mismatch" for p in parts):return {"status":"mismatch"}
+    flags={k:any(p.get(k) for p in parts) for k in ("two_full_baths","two_private_rooms","laundry")}
+    return dict(flags,status="match" if all(flags.values()) else "unknown",
+                evidence=list(dict.fromkeys(v for p in parts for v in p.get("evidence",[]))))
+
+def reference_specs(x,title,markdown):
+    """Only reuse explicit architectural details. Laundry must be unit-specific."""
+    if not q.identity(x,title) or len(set(re.findall(r"\b20\d\d\b",title)))!=1:return {}
+    core=re.split(r"(?im)^#+\s*(?:similar|other|related|standard features|optional|recommended|more models)\b",markdown)[0]
+    if not q.identity(x,core[:600]):return {}
+    if re.search(r"(?i)\b(?:optional|select models|may vary)\b",core):return {}
+    if any(q.norm(trim)!=q.norm(x["model"].split()[-1]) for trim in re.findall(r"\b\d{2,4}[A-Z]{2,8}\b",core)):return {}
+    facts=q.layout(core[:18000])
+    if facts["status"]=="mismatch":return {}
+    return {k:facts[k] for k in ("two_full_baths","two_private_rooms") if facts.get(k)}

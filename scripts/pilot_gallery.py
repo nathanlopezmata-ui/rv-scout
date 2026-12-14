@@ -144,3 +144,21 @@ def main():
     if not any(set(x.get("gallery",{}))==set(q.KINDS) for x in report):
         raise SystemExit("No complete gallery yet. Diagnostic report retained.")
 if __name__=="__main__":main()
+
+def product_photos(x,html,stock):
+    """Use only images on the unique, URL/stock-bound product itself."""
+    from evidence_pipeline import exact_product
+    match=exact_product(x,html,stock)
+    if not match:return []
+    _,node=match
+    result={}
+    images=node.get("image") or []
+    for img in images if isinstance(images,list) else [images]:
+        caption=str(img.get("caption") or img.get("name") or "") if isinstance(img,dict) else ""
+        if q.stock_from(caption) and q.stock_from(caption)!=match[0]:continue
+        if re.search(r"\b20\d\d\b",caption) and not q.identity(x,caption):continue
+        if re.search(r"\b\d{2,4}[A-Z]{2,8}\b",caption) and not q.identity(x,caption):continue
+        for value in image_values(img):
+            for u in image_urls(value,x["url"]):
+                result[u]={"url":u,"source":x["url"],"scope":"exact product","alt":caption}
+    return list(result.values())[:30]

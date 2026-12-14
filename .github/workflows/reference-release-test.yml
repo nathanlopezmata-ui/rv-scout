@@ -21,16 +21,16 @@ jobs:
       - name: Parser and gallery regression checks
         run: |
           python3 -m compileall -q scripts
-          python3 scripts/test_research_full.py
-          python3 scripts/test_evidence_pipeline.py
+          python3 -m unittest discover -s scripts
+          node scripts/test_map_locations.cjs
       - name: Discover models and candidate listings using Tavily
         env:
+          HOLDOUT_TEST: '1'
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
         run: python3 scripts/refresh.py
-      - name: Build actual inventory using Firecrawl and reference photos
+      - name: Check public seller pages and exact-year references
         env:
-          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
-          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          DIRECT_PAGES: '1'
           NO_CURATED_REFERENCES: '1'
           HOLDOUT_TEST: '1'
         run: python3 scripts/firecrawl_inventory.py

@@ -43,10 +43,12 @@ def identity(x,text):
     year=re.search(r"\b(?:19|20)\d{2}\b",x.get("title",""))
     tokens=[t for t in x.get("model","").lower().split() if t not in ("forest","river","rv")]
     if not year or not tokens or tokens==["discovery"]: return False
-    return bool(re.search(r"\b"+year.group()+r"\b",text)) and all(norm(t) in norm(text) for t in tokens)
+    return bool(re.search(r"\b"+year.group()+r"\b",text)) and all(
+        re.search(r"(?<![a-z0-9])"+r"[ -]*".join(re.findall(r"[a-z]+|[0-9]+",t))+r"(?![a-z0-9])",text,re.I)
+        for t in tokens)
 
 def stock_from(text):
-    m=re.search(r"\bstock\s*(?:#|number|no\.?)\s*[:#]?\s*([A-Z0-9-]{3,20})\b",text,re.I)
+    m=re.search(r"\b(?:stock|stk)\s*(?:#|number|no\.?|:)\s*[:,#|]?\s*([A-Z0-9-]{3,20})\b",text,re.I)
     return m.group(1).upper() if m else ""
 
 def expected_stock(x):
@@ -62,7 +64,7 @@ def offer_price(s):
     """Use explicit asking-price hierarchy; never MSRP, payment or savings."""
     s=clean(s)
     money=r"\$\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,6})(?:\.\d{2})?(?![\d,])"
-    for label in [r"(?:our|sale|sales|asking|selling|internet|cash|current|listing)\s+price|clear\s*price",
+    for label in [r"(?:our|dealer|special|sale|sales|asking|selling|internet|cash|current|listing)\s+price|clear\s*price",
                   r"(?<![\w])price",r"list\s+price"]:
         values={}
         for m in re.finditer(r"(?i)(?:"+label+r")\s*[:,|\-]?\s*"+money,s):
@@ -84,12 +86,17 @@ def offer_price(s):
 
 def layout(s):
     s=clean(s)
+    s=re.sub(r"(?i)\bW\s*[/&]\s*D\b","washer/dryer",s)
     if re.search(r"\b(?:one|single|1)\s+(?:private\s+)?bedroom\b|\b(?:bath and a half|1\.5 baths|half bathroom)\b|\b(?:no|without)\s+(?:washer|laundry)\b",s,re.I):
         return {"status":"mismatch"}
+    if re.search(r"(?i)\b(?:washer\s*[/&-]\s*dryer|laundry)\s*(?:prep|available|hookups?)?\s*[:|]\s*(?:no|false|optional)\b|\b(?:1\.5|one and a half)\s+bath|\bhalf bath\b",s):
+        return {"status":"mismatch"}
+    s=re.sub(r"(?i)\b(?:number of )?full bath(?:room)?s?\s*[:|]\s*2\b","two full baths",s)
+    s=re.sub(r"(?i)washer\s*[/&-]\s*dryer\s+prep\s*[:|]\s*yes\b","washer/dryer prep",s)
     bath=re.search(r"\b(?:two|2|dual)\s+full\s+bath(?:room)?s?\b|\b(?:second|2nd)\s+full\s+bath(?:room)?\b",s,re.I)
-    bedroom=re.search(r"\b(?:front|master|primary|private)\s+(?:master\s+)?(?:bedroom|suite)\b|\b(?:two|2)\s+(?:private\s+|separate\s+)?bedrooms\b",s,re.I)
-    bunk=re.search(r"\bprivate(?:\s*,?\s*(?:walk[- ]through|rear|separate))*\s+(?:bunk\s*house|bunk\s*room|bedroom|suite)\b|\b(?:rear|separate|second|2nd)\s+(?:private\s+)?(?:bedroom|suite)\b|\b(?:two|2)\s+(?:private\s+|separate\s+)?bedrooms\b",s,re.I)
-    laundry=re.search(r"\bwasher\s*(?:/|and|&|-)?\s*dryer\s*(?:available\s*[\|:]?\s*yes|prep(?:ped)?|hookups?|connections?|ready|combo|installed)|\b(?:prepped|prep|hookups?|space)\s+(?:for\s+)?(?:a\s+)?washer\s*(?:/|and|&|-)?\s*dryer",s,re.I)
+    bedroom=re.search(r"\b(?:front|master|primary)\s+(?:private\s+)?(?:master\s+)?(?:bedroom|suite)\b|\b(?:two|2)\s+(?:private\s+|separate\s+)?bedrooms\b",s,re.I)
+    bunk=re.search(r"\bprivate(?:\s*,?\s*(?:walk[- ]through|rear|separate))*\s+(?:bunk\s*house|bunk\s*room)\b|\b(?:rear|separate|second|2nd)\s+(?:private\s+)?(?:bedroom|suite)\b|\b(?:two|2)\s+(?:private\s+|separate\s+)?bedrooms\b",s,re.I)
+    laundry=re.search(r"\bwasher\s*(?:/|and|&|-)?\s*dryer\s*(?:available\s*[\|:]?\s*yes|prep(?:ped)?|hookups?|connections?|ready|combo|installed)|\b(?:prepped|prep|hookups?)\s+(?:for\s+)?(?:a\s+)?washer\s*(?:/|and|&|-)?\s*dryer",s,re.I)
     return {"status":"match" if all((bath,bedroom,bunk,laundry)) else "unknown",
             "two_full_baths":bool(bath),"two_private_rooms":bool(bedroom and bunk),"laundry":bool(laundry),
             "evidence":[m.group(0) for m in (bath,bedroom,bunk,laundry) if m]}
@@ -97,17 +104,16 @@ def layout(s):
 def listing_sections(x,raw,title_hint=""):
     """Require a specific used unit title and stock identifier, not an inventory page."""
     t=raw.replace("\r","")
-    headings=[m for m in re.finditer(r"(?m)^#{1,4}\s+([^\n]+)",t) if identity(x,m.group(1)) and re.search(r"\bused\b",m.group(1),re.I)]
-    if not headings and not (title_hint and identity(x,title_hint) and re.search(r"\bused\b",title_hint,re.I)): return None
+    headings=[m for m in re.finditer(r"(?m)^#{1,4}\s+([^\n]+)",t) if identity(x,m.group(1)) and re.search(r"\b(?:used|pre[- ]owned)\b",m.group(1),re.I)]
+    if not headings and not (title_hint and identity(x,title_hint) and re.search(r"\b(?:used|pre[- ]owned)\b",title_hint,re.I)): return None
     start=headings[0].start() if headings else 0
     core=t[start:start+100000]
     if not core: return None
+    core=re.split(r"(?im)^\s*(?:#{1,6}\s*)?(?:similar (?:rvs|units|listings)|shop similar|related (?:listings|units)|you might also be interested|recommended units|you may also like|other inventory)\b",core,maxsplit=1)[0]
     # Stock identifier occurs close to the listing title on a dealer offer.
     stock=stock_from(clean(core[:14000])) or (stock_from(title_hint) if title_hint else "")
     expected=expected_stock(x)
     if not stock or (expected and stock!=expected):return None
-    # Do not allow a second RV, related carousel or financing example to supply data.
-    core=re.split(r"(?im)^\s*#{1,6}\s*(?:similar (?:rvs|units|listings)|shop similar|related listings|you might also be interested|recommended units)\b",core,maxsplit=1)[0]
     sections=list(re.finditer(r"(?im)^\s*#{1,6}\s*(?:specifications|features & specs|description|listing description)\s*$",core))
     layout_parts=[]
     for m in sections:
@@ -118,8 +124,10 @@ def listing_sections(x,raw,title_hint=""):
     # 'Ask the Product Expert' is only a separate help section, not a layout boundary.
     offer=core[:sections[0].start()] if sections else core[:18000]
     offer=re.split(r"(?im)^\s*#{1,6}\s*(?:ask the product expert|calculate your payment)\b",offer,maxsplit=1)[0]
-    sold=bool(re.search(r"(?im)^\s*(?:[#>* -]+\s*)?(?:sold[!. ]*|sale pending|pending sale|status\s*:\s*sold|no longer available)\s*$|\bthis (?:rv|unit|vehicle|listing) (?:is sold|has been sold|is no longer available)\b",clean(offer)))
+    sold=bool(re.search(r"(?im)^\s*(?:[#>* -]+\s*)?(?:sold[!. ]*|sale pending|pending sale|status\s*:\s*sold|no longer available)\s*$|\bthis (?:rv|unit|vehicle|listing) (?:is sold|has been sold|is no longer available)\b",clean(offer))) or bool(re.search(r"(?i)\b(?:sale pending|pending sale|sold out|not available|out of stock|no longer available|status\s*[:|]\s*(?:sold|pending))\b",clean(offer)+" "+title_hint))
     explicit=bool(re.search(r"\b(?:in stock|available now|currently available|status\s*:\s*available)\b",clean(offer)+" "+title_hint,re.I))
+    if re.search(r"(?i)\b(?:if|when|not|check if|verify|confirm)\s+(?:this (?:unit|rv) is )?(?:in stock|available now|currently available)\b",clean(offer)):
+        explicit=False
     price,evidence=offer_price(offer)
     # A few dealers place the actual asking price after specifications.
     if price is None:
@@ -181,7 +189,7 @@ def source_images(x,raw,stock,returned,source=None):
     for m in re.finditer(r"!\[([^\]]*)\]\((https?://[^)\s]+)(?:\s+[^)]*)?\)",raw):
         alt,u=m.groups()
         if identity(x,alt):add(u,alt,"numbered")
-        elif "unit_tech_drawing" in u and re.search(r"floor\s*plan",alt,re.I):add(u,alt,"floorplan")
+
     # Exact listing HTML can expose galleries omitted by Markdown conversion.
     try:
         if allowed(source):
@@ -191,7 +199,7 @@ def source_images(x,raw,stock,returned,source=None):
                 g=GalleryHTML();g.feed(html)
                 for alt,u in g.items+p.images:
                     if identity(x,alt):add(u,alt,"numbered")
-                    elif "unit_tech_drawing" in u and re.search(r"floor\s*plan",alt,re.I):add(u,alt,"floorplan")
+
     except Exception:
         pass
     # Extract API images may lack captions. Only use those whose URL is present
@@ -295,7 +303,7 @@ def gallery(x,candidates,catalog=None):
             blob=image_bytes(item["url"])
             if blob and blob[1]==item.get("sha256"):
                 accept(kind,item["url"],item["source"],"reference",item["classification"],blob,item.get("classification_confidence"))
-        for src in entry.get("source_pages",[])[:3]:
+        for src in entry.get("source_pages",[])[:3] if not entry.get("managed_sources") else []:
             if src==x["url"]:continue
             extra=source_images(x,"","",[],source=src)
             if not extra:continue
@@ -345,7 +353,7 @@ def main():
         if x.get("availability")=="unavailable" or x.get("indexed_status")=="unavailable" or "369533" in x.get("url",""):continue
         if x.get("model")=="Discovery" or not identity(x,x.get("title","")):continue
         if re.search(r"\b(?:rvs for sale|campers for sale|inventory|price range|floorplans|specifications|model info|values|forum)\b",x.get("title",""),re.I):continue
-        if not re.search(r"\bused\b",x.get("title","")+" "+x.get("snippet",""),re.I):continue
+        if not re.search(r"\b(?:used|pre[- ]owned)\b",x.get("title","")+" "+x.get("snippet",""),re.I):continue
         candidates.append(x)
     candidates.sort(key=lambda x:(x["url"] not in SEED_URLS,not(0<(x.get("price") or 0)<=35000),x.get("full_page_checked",""),x.get("url","")))
     # 15 URLs / batch costs at most 3 reserved credits. Avoid repeatedly querying on code-only pushes.

@@ -1,6 +1,7 @@
 import os, json, datetime, re, urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
+import evidence_pipeline as ep
 from enrich import labelled_price, exact_identity, individual, layout_evidence
 
 path = Path("site/inventory.json")
@@ -29,7 +30,13 @@ data["credits"].setdefault(month, 0)
 def save():
     path.write_text(json.dumps(data, indent=2))
 
-if slot in data["slots"] and data.get("verification_budget_v5"):
+holdout=os.getenv("HOLDOUT_TEST")=="1"
+if holdout:
+    from quota import check
+    used,limit=check("tavily",14)
+    data["credits"][month]=max(used,data["credits"][month])
+    if data["credits"][month]+14>limit:raise SystemExit("Insufficient search allowance")
+if not holdout and slot in data["slots"] and data.get("verification_budget_v5"):
     raise SystemExit(0)
 data["verification_budget_v5"]=True
 if slot not in data["slots"]:
@@ -50,7 +57,10 @@ source_cache={}
 half=now.hour//12
 # Both priority 356QB models every cycle; four of the remaining eight per cycle.
 # All ten named models get coverage over the two daily runs.
-for model, query in queries[:2]+queries[2+half*4:6+half*4]+[queries[10+(now.day+i)%5] for i in range(2)]:
+scheduled=queries[:10] if holdout else queries[:2]+queries[2+half*4:6+half*4]
+for model, query in scheduled+[queries[10+(now.day+i)%5] for i in range(2)]:
+    if model!="Discovery" and (holdout or now.day%2):
+        query=f'used "{model.split()[-1]}" {" ".join(model.split()[:-1])} "stock" "our price" in stock RV dealer -sold -specifications' 
     if data["credits"][month] >= 900:
         break
     data["credits"][month] += 1
@@ -103,6 +113,7 @@ for model, query in queries[:2]+queries[2+half*4:6+half*4]+[queries[10+(now.day+
                 "url": url,
                 "last_seen": stamp
             })
+            old["search_signal"]=ep.search_signal(old,result.get("raw_content") or snippet)
             data["leads"][url] = old
             if isinstance(result.get("raw_content"),str) and result["raw_content"]:
                 source_cache[url]={"url":url,"title":title,"raw_content":result["raw_content"],"method":"tavily_search_full"}
@@ -127,6 +138,7 @@ for url,title,snippet in [
 Path("/tmp/rv-scout-source-cache.json").write_text(json.dumps(source_cache))
 data["updated"] = stamp
 save()
+if holdout:raise SystemExit(0)
 # Search separately for exact-year/model reference images. Cache by model, not listing.
 # Image descriptions are search evidence, not dealer confirmation or unit photographs.
 catalog=data.setdefault("reference_catalog",{})

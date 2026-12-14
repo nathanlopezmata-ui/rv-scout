@@ -100,7 +100,7 @@ function parseCities(csv){
     for(const row of csv.split(/\r?\n/).slice(1)){
         if(!row.trim())continue;
         const [id,code,state,city,county,lat,lon]=csvLine(row);
-        if(!/^[A-Z]{2}$/.test(code||"")||!city||!Number.isFinite(+lat)||!Number.isFinite(+lon)||!lat||!lon)continue;
+        if(!/^[A-Z]{2}$/.test(code||"")||!city||!Number.isFinite(+lat)||!Number.isFinite(+lon)||!lat||!lon||+lat<17||+lat>72||+lon< -180||+lon> -64)continue;
         states.set(code,code);states.set(state,code);
         const k=clean(city)+"|"+code, rec={city,state:code,lat:+lat,lon:+lon};
         if(idx.has(k)){
@@ -136,12 +136,15 @@ function identifyLocation(x){
         }
         return [...results.values()];
     };
+    const seller=x.seller_locations||[];
+    const authoritative=seller.flatMap(v=>locate(v));
+    if(seller.length && (authoritative.length!==seller.length || new Set(authoritative.map(r=>clean(r.city)+"|"+r.state)).size!==1))return null;
     const a=locate(title);
     if(a.length>1)return null;
     const lines=snippet.split(/\r?\n/).filter(line=>
         /^\s*(?:[*#-]\s*)?(?:location\s*:|(?:used|new)\s+(?:fifth wheel|travel trailer|rv)\s+in\b|(?:this unit is located|available)\s+in\b)/i.test(line)
         || /^\s*[A-Z][A-Za-z.'’ -]{1,45},?\s+[A-Z]{2}(?:\s+\d{5}(?:-\d{4})?)?\s*$/.test(line));
-    const found=new Map();
+    const found=new Map(authoritative.map(rec=>[clean(rec.city)+"|"+rec.state,rec]));
     for(const line of lines)for(const rec of locate(line))found.set(clean(rec.city)+"|"+rec.state,rec);
     // A city in a search title is not authoritative if the listing body gives a
     // different explicit location. Withhold the pin rather than guess a dealer city.
@@ -178,12 +181,18 @@ function initMap(){
     pins=L.layerGroup().addTo(map);
     mapReady=true;
     $("map-fit").addEventListener("click",fitMap);
-    $("nationwide").addEventListener("click",()=>map.setView([39,-97],4));
+    $("nationwide").addEventListener("click",nationwideView);
+}
+function nationwideView(){
+    const points=[[18.9,-155],[71.5,-169],[24.4,-81],[47.5,-66.8],ferry];
+    for(const x of visible)if(x.loc)points.push([x.loc.lat,x.loc.lon]);
+    map.invalidateSize({animate:false});
+    map.fitBounds(points,{padding:[16,16],animate:false});
 }
 function fitMap(){
     if(!mapReady)return;
     const coords=[ferry,...visible.filter(x=>x.loc).map(x=>[x.loc.lat,x.loc.lon])];
-    if(coords.length===1)map.setView([39,-97],4);
+    if(coords.length===1)nationwideView();
     else map.fitBounds(coords,{padding:[32,32],maxZoom:8});
 }
 function drawMap(list){
@@ -378,7 +387,7 @@ function draw(){
         if(x.availability_checked&&["seller_page","seller_page_extract"].includes(x.availability_evidence))add("small","Availability page read: "+x.availability_checked.slice(0,10));
         add("p","Verified price history: "+((x.verified_history||[]).map(h=>h.date.slice(0,10)+" $"+h.price.toLocaleString()).join(" → ")||"No seller-verified observations yet"));
         if((x.history||[]).length){const old=document.createElement("details"),s=document.createElement("summary"),p=document.createElement("p");s.textContent="Earlier unverified price observations";p.textContent=x.history.map(h=>h.date.slice(0,10)+" $"+h.price.toLocaleString()).join(" → ");old.append(s,p);card.append(old);}
-        add("small",x.layout?.status==="match"?"Seller description supports two private sleeping rooms, two full baths and laundry prep.":x.indexed_layout?.status==="match"?"Search result supports the requested layout; not independently verified.":"Layout unverified.");
+        add("small",x.layout_reference?"Seller laundry evidence and matching model-year specifications support the layout.":x.layout?.status==="match"?"Seller description supports two private sleeping rooms, two full baths and laundry prep.":x.indexed_layout?.status==="match"?"Search result supports the requested layout; not independently verified.":"Layout unverified.");
         const link=document.createElement("a");
         link.href=x.url;
         link.target="_blank";

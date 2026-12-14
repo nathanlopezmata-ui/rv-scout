@@ -5,6 +5,7 @@ import research_full as q
 import benchmark_firecrawl as pilot
 import pilot_gallery as pg
 import evidence_pipeline as ep
+import direct_pages
 import urllib.request
 from collections import Counter
 from urllib.parse import urlsplit
@@ -46,11 +47,18 @@ def discover_references(x,entry,d):
 
 def main():
     key=os.getenv("FIRECRAWL_API_KEY","")
-    if not key:raise SystemExit("Firecrawl secret missing")
+    holdout=os.getenv("HOLDOUT_TEST")=="1"
+    direct=holdout and os.getenv("DIRECT_PAGES")=="1"
+    if holdout and os.getenv("NO_CURATED_REFERENCES")!="1":raise SystemExit("Holdout must be independent")
+    if not direct and not key:raise SystemExit("Firecrawl secret missing")
     d=json.loads(q.PATH.read_text())
     # Keep independently reviewed photographs as optional reference data, not a test shortcut.
     q.REVIEWED={} if os.getenv("NO_CURATED_REFERENCES")=="1" else {k:{kind:(v[kind],v["source"]) for kind in q.KINDS} for k,v in REFERENCE.items()}
     catalog=d.setdefault("reference_catalog",{})
+    if holdout:
+        for entry in catalog.values():
+            entry.pop("verified_reference",None)
+            entry.pop("specifications",None)
     for m,t,u in q.SEEDS:
         d["leads"].setdefault(u,{"model":m,"title":t,"url":u,"snippet":"","history":[],"first_seen":q.STAMP,"last_seen":q.STAMP})
     for x in d["leads"].values():
@@ -58,7 +66,13 @@ def main():
     targets=ep.choose_targets(list(d["leads"].values()),12)
     if os.getenv("HOLDOUT_TEST")=="1":
         # Exercise URLs outside the original hand-selected test inventory.
-        targets=ep.choose_targets([x for x in d["leads"].values() if x["url"] not in q.SEED_URLS],12)
+        pool=ep.holdout_pool(d["leads"].values())
+        targets=ep.choose_targets(pool,30 if direct else 12)
+        for x in d["leads"].values():x["publish_ready"]=False
+        if not direct:
+            from quota import check
+            used,limit=check("firecrawl",len(targets)+2)
+            d.setdefault("firecrawl_credits",{})[q.MONTH]=max(used,d.get("firecrawl_credits",{}).get(q.MONTH,0))
     report=[]
     reference_requests=0
     reference_searches=0
@@ -72,16 +86,16 @@ def main():
     d["firecrawl_slot"]=slot
     try:
         for x in targets:
-            row={"title":x["title"],"url":x["url"],"model":x["model"],"host":urlsplit(x["url"]).hostname};report.append(row)
-            if ledger[month]>=850:
+            row={"title":x["title"],"url":x["url"],"model":x["model"],"host":ep.dealer_host(x["url"])};report.append(row)
+            if not direct and ledger[month]>=850:
                 row["error"]="monthly_scan_cap";break
-            ledger[month]+=1
+            if not direct:ledger[month]+=1
             q.PATH.write_text(json.dumps(d,indent=2))
             x["publish_ready"]=False
             x["full_page_checked"]=q.STAMP
             x.pop("last_evidence_error",None)
             try:
-                data,error=pilot.scrape(x["url"],key)
+                data,error=direct_pages.fetch(x["url"]) if direct else pilot.scrape(x["url"],key)
                 if error:
                     row["error"]=error
                     x["last_evidence_error"]=error
@@ -101,7 +115,8 @@ def main():
                 elif parsed["availability"]!="unavailable" and statuses & {"instock","limitedavailability"}:
                     parsed["availability"]="advertised_available"
                 row.update(price=parsed["price"],layout=parsed["layout"],availability=parsed["availability"])
-                q.apply_evidence(x,parsed,"firecrawl_full_page")
+                x["seller_locations"]=ep.seller_locations(parsed["offer"])
+                q.apply_evidence(x,parsed,"direct" if direct else "firecrawl_full_page")
                 x["individual"]=True;x["last_seen"]=q.STAMP
                 x["indexed_status"]=parsed["availability"]
                 if parsed["availability"]=="unavailable":
@@ -110,17 +125,36 @@ def main():
                     row["error"]="price_unresolved";continue
                 if not 5000<=parsed["price"]<=35000:
                     row["error"]="over_budget";continue
+                ik=ep.identity_key(x)
+                entry=catalog.setdefault(ik,{})
+                entry["managed_sources"]=True
+                x.pop("layout_reference",None)
+                if parsed["layout"]["status"]=="unknown" and parsed["layout"].get("laundry") and reference_requests<2:
+                    for src in ep.reference_sources(x,catalog,d["leads"].values())[:2]:
+                        if reference_requests>=2 or q.fresh(entry.setdefault("reference_attempts",{}).get(src),48):continue
+                        reference_requests+=1
+                        entry["reference_attempts"][src]=q.STAMP
+                        ref,err=direct_pages.fetch(src)
+                        if err:continue
+                        facts=ep.reference_specs(x,ref["metadata"]["title"],ref["markdown"])
+                        if facts:entry.setdefault("specifications",{})[src]={**facts,"checked":q.STAMP}
+                if parsed["layout"]["status"]=="unknown" and parsed["layout"].get("laundry"):
+                    for src,facts in entry.get("specifications",{}).items():
+                        if src==x["url"] or not q.fresh(facts["checked"],168):continue
+                        merged=ep.combine_layout(parsed["layout"],facts)
+                        if merged["status"]=="match":
+                            x["layout"]=parsed["layout"]=row["layout"]=merged
+                            x["layout_reference"]=src
+                            break
                 if parsed["layout"]["status"]!="match":
                     row["error"]="layout_"+parsed["layout"]["status"];continue
                 # Prefer exact unit gallery. Fallback photos require exact year/model evidence.
                 details={};cache={}
                 q.image_bytes=lambda u:pg.diagnose_download(u,details,cache)
-                ik=ep.identity_key(x)
-                entry=catalog.setdefault(ik,{})
-                if os.getenv("NO_CURATED_REFERENCES")=="1":
-                    entry.pop("verified_reference",None)
+
                 # Reject generic floorplans and related inventory images unless identity is bound.
                 candidates=[c for c in candidates if q.identity(x,c.get("alt",""))]
+                candidates.extend(pg.product_photos(x,html,parsed["stock"]))
                 g=q.gallery(x,candidates,catalog)
                 if set(g)!=set(q.KINDS) and reference_requests<2:
                     if reference_searches<2 and not q.fresh(entry.get("reference_search_checked"),24):
@@ -128,17 +162,18 @@ def main():
                     sources=ep.reference_sources(x,catalog,d["leads"].values())
                     attempted=entry.setdefault("reference_attempts",{})
                     for src in sources:
-                        if reference_requests>=2 or ledger[month]>=850:break
+                        if reference_requests>=2 or (not direct and ledger[month]>=850):break
                         if q.fresh(attempted.get(src),48):continue
-                        reference_requests+=1;ledger[month]+=1;attempted[src]=q.STAMP
+                        reference_requests+=1;ledger[month]+=int(not direct);attempted[src]=q.STAMP
                         q.PATH.write_text(json.dumps(d,indent=2))
-                        refdata,referror=pilot.scrape(src,key)
+                        refdata,referror=direct_pages.fetch(src) if direct else pilot.scrape(src,key)
                         if referror:continue
                         meta=refdata.get("metadata") or {}
                         reftext=refdata.get("markdown") or ""
                         if not q.identity(x,meta.get("title") or ""):continue
                         ref_candidates=pilot.collect({**x,"url":src},reftext,refdata.get("rawHtml") or "","")
                         ref_candidates=[c for c in ref_candidates if q.identity(x,c.get("alt",""))]
+                        ref_candidates.extend(pg.product_photos({**x,"url":src},refdata.get("rawHtml") or "",""))
                         candidates.extend(ref_candidates)
                         g=q.gallery(x,candidates,catalog)
                         if set(g)==set(q.KINDS):break
@@ -160,7 +195,7 @@ def main():
                 if row.get("downloads"):
                     print("Photo checks:",json.dumps(dict(Counter(v["reason"] for v in row["downloads"]))),flush=True)
                 q.PATH.write_text(json.dumps(d,indent=2))
-                time.sleep(6.2)
+                if not direct:time.sleep(6.2)
     finally:
         ready=[x for x in d["leads"].values() if x.get("publish_ready")]
         failures=dict(Counter(x.get("error","complete") for x in report))

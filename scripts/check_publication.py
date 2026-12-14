@@ -37,6 +37,7 @@ def check(d):
             assert recent(v["checked"]),x["url"]
         ready.append(x)
     assert all(0<=v<=900 for v in d["credits"].values()),"Credit cap exceeded"
+    assert all(0<=v<=850 for v in d.get("firecrawl_credits",{}).values()),"Firecrawl cap exceeded"
     under=[x for x in ready if x["price"]<=35000]
     available=[x for x in under if x.get("availability")=="advertised_available" and recent(x.get("availability_checked"))]
     print(json.dumps({"complete":len(ready),"under_budget":len(under),"under_budget_advertised_available":len(available),"offers":[{"title":x["title"],"price":x["price"],"status":x.get("availability"),"url":x["url"]} for x in under]},indent=2))
@@ -49,8 +50,13 @@ def check(d):
         assert len(gate.get("models_attempted",[]))>=5,"Holdout did not cover at least five model families."
         assert len(gate.get("hosts_attempted",[]))>=3,"Holdout did not cover at least three independent listing hosts."
         report=json.loads(Path("reference-pilot-report.json").read_text())
+        from evidence_pipeline import dealer_host,listing_key
+        extracted=[r for r in report if r.get("retrieved")]
+        assert len({r["model"] for r in extracted})>=5,"Insufficient retrieved models"
+        assert len({dealer_host(r["url"]) for r in extracted})>=3,"Insufficient retrieved hosts"
+        assert all("manually reviewed" not in v["classification"] for x in ready for v in x["verified_gallery"].values())
         successful={x["url"] for x in report if x.get("publish_ready") and x.get("availability")=="advertised_available"}
-        assert any(x["url"] in successful and x["url"] not in SEED_URLS for x in available),"No newly verified non-seed listing; do not deploy."
+        assert any(x["url"] in successful and listing_key(x["url"]) not in {listing_key(u) for u in SEED_URLS} for x in available),"No newly verified non-seed listing; do not deploy."
     return ready
 if __name__=="__main__":
     check(json.loads(Path("site/inventory.json").read_text()))
