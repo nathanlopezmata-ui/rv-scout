@@ -111,6 +111,9 @@ def parse_offer(x,raw,raw_html,title):
     base=q.listing_sections(x,raw,title)
     if base and dealer_host(x["url"])=="rvusa.com":
         price,quote=unit_specs_price(base["core"])
+        display=corroborated_sale_price(base["core"],base["stock"])
+        if display and not price and not quote:
+            price,quote=display,f"Matching headline and stock sale price ${display:,}"
         if price and base["price"] is None:
             base["price"],base["price_quote"]=price,quote
         elif (price and base["price"]!=price) or (not price and quote):
@@ -306,3 +309,18 @@ def unit_specs_price(core):
             if 5000<=value<=200000:return value,f"Unit specs {label} ${value:,}"
             break
     return None,None
+
+def corroborated_sale_price(core,stock):
+    """Require the top display price and this stock's sale row to agree."""
+    text=q.clean(core)
+    boundary=re.split(r"(?im)^\s*(?:#+\s*)?(?:similar|related|more rvs|estimated payments|payment calculator|financing|recommended|other listings|dealer details)\b",text,maxsplit=1)[0][:12000]
+    money=r"\$([0-9]{1,3},[0-9]{3}|[0-9]{4,6})(?:\.00)?"
+    row=re.search(r"(?im)^[# |]*sale price[ :|]*\n[# |]*"+money+r"[ |]*$",boundary)
+    if not row:return None
+    prefix=boundary[:row.start()]
+    if q.stock_from(prefix)!=stock or len(re.findall(r"(?im)^\s*(?:stock|stk)\s*(?:#|number|no\.?|:)",prefix))!=1:return None
+    shown=re.findall(r"(?im)^[# |]*"+money+r"[ |]*$",re.split(r"(?im)^[# |]*(?:price|list price|msrp)[ :|]*$",prefix)[0])
+    value=int(row[1].replace(",",""))
+    if not shown or {int(n.replace(",","")) for n in shown}!={value}:return None
+    if re.search(r"(?i)(?:payment|monthly|/mo|finance example)",boundary[max(0,row.start()-40):row.end()+24]):return None
+    if 5000<=value<=200000:return value

@@ -54,7 +54,7 @@ jobs:
           HOLDOUT_TEST: '1'
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
         run: python3 scripts/refresh.py
-      - name: Check public seller pages and exact-year references
+      - name: Verify stock prices, public seller pages and exact-year references
         env:
           DIRECT_PAGES: '1'
           NO_CURATED_REFERENCES: '1'

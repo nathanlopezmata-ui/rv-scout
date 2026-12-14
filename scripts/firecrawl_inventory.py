@@ -74,8 +74,8 @@ def main():
         blocked=ep.excluded_hosts(d["leads"].values())
         # A new marketplace parser can now resolve split titles and condition headings.
         for candidate in pool:
-            if ep.dealer_host(candidate["url"])=="rvusa.com" and candidate.get("last_verification_result")=="price_unresolved" and not candidate.get("unit_specs_checked"):
-                candidate["unit_specs_checked"]=q.STAMP
+            if ep.dealer_host(candidate["url"])=="rvusa.com" and candidate.get("last_verification_result")=="price_unresolved" and not candidate.get("headline_checked"):
+                candidate["headline_checked"]=q.STAMP
                 candidate.pop("full_page_checked",None)
             if ep.dealer_host(candidate["url"])=="rvusa.com" and candidate.get("last_evidence_error")=="identity_or_stock_unresolved" and not candidate.get("split_condition_checked"):
                 candidate["split_condition_checked"]=q.STAMP

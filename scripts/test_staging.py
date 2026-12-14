@@ -124,3 +124,8 @@ class Staging(unittest.TestCase):
         self.assertEqual(e.unit_specs_price(body)[0],35000)
         self.assertIsNone(e.unit_specs_price(body.replace("### Similar Units",""))[0])
         self.assertIsNone(e.unit_specs_price("Unit Specs\nPrice $6,700/mo\nMSRP $32,000")[0])
+    def test_corroborated_price(self):
+        core="Used RV\n$39,500.00\nStock #12345\nPrice\n$55,000.00\nSale Price\n$39,500.00\nSimilar listings\nSale Price\n$25,000.00"
+        self.assertEqual(e.corroborated_sale_price(core,"12345"),39500)
+        self.assertIsNone(e.corroborated_sale_price(core.replace("39,500","25,000",1),"12345"))
+        self.assertIsNone(e.corroborated_sale_price(core,"99999"))
