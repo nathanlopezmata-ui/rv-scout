@@ -92,14 +92,22 @@ def main():
     limit=20
     items=[{"model":m,"title":t,"url":u} for m,t,u in q.SEEDS]
     known={x["url"] for x in items}
-    for x in sorted(d["leads"].values(),key=lambda x:(not(0<(x.get("price") or 0)<=35000),x.get("model",""))):
-        if len(items)>=limit:break
-        if x.get("url") in known or not q.identity(x,x.get("title","")) or not re.search(r"\bused\b",x.get("title",""),re.I):continue
-        if x.get("availability")=="unavailable":continue
-        if not q.individual(x):continue
-        items.append(x);known.add(x["url"])
+    # Prioritize budget-matching leads, while sampling each named model before
+    # taking multiple additional units of the same trim.
+    tracked=("Salem Hemisphere 356QB","Wildwood Heritage Glen 356QB","Coachmen Chaparral 367BH","Palomino Puma 39DBT","Forest River Sierra 381RBOK","Keystone Avalanche 395BH","Heartland Milestone 386BH","Forest River Sabre 38DBQ","Forest River Sandpiper 383RBLOK","Keystone Avalanche 396BH")
+    pools={m:[] for m in tracked}
+    for x in sorted(d["leads"].values(),key=lambda x:(not(0<(x.get("price") or x.get("indexed_price") or 0)<=35000),x.get("last_seen","")),reverse=False):
+        if x.get("url") in known or x.get("model") not in pools or not q.identity(x,x.get("title","")) or not re.search(r"\bused\b",x.get("title",""),re.I):continue
+        if x.get("availability")=="unavailable" or not q.individual(x):continue
+        pools[x["model"]].append(x)
+    while len(items)<limit and any(pools.values()):
+        for model in tracked:
+            if len(items)>=limit:break
+            if not pools[model]:continue
+            x=pools[model].pop(0)
+            items.append(x);known.add(x["url"])
     rows=[]
-    report={"mode":"api_key" if key else "keyless","limit":limit,"baseline":{"tavily_previous_pages":15,"tavily_previous_complete_under_budget":0},"results":rows}
+    report={"mode":"api_key" if key else "keyless","limit":limit,"budget":35000,"tracked_models":list(tracked),"models_sampled":sorted(set(x["model"] for x in items[:limit])),"baseline":{"tavily_previous_pages":15,"tavily_previous_complete_under_budget":0},"results":rows}
     try:
         for x in items[:limit]:
             data,error=scrape(x["url"],key)
