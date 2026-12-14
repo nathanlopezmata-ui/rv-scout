@@ -53,9 +53,13 @@ jobs:
         run: python3 scripts/firecrawl_inventory.py
 
       - name: Test publication invariants
+        env:
+          REQUIRE_REAL_MATCH: '1'
         run: python3 scripts/check_publication.py
 
       - name: Browser rendering smoke test
+        env:
+          REQUIRE_REAL_MATCH: '1'
         run: |
           python3 -m playwright install chromium --with-deps
           python3 scripts/check_browser.py
