@@ -28,7 +28,6 @@ def usage(provider):
         history=read("https://api.firecrawl.dev/v2/team/credit-usage/historical","FIRECRAWL_API_KEY")
         if isinstance(history.get("data"),dict) and "periods" in history["data"]:
             history["periods"]=history["data"]["periods"]
-        print("Historical fields present",*[key for key in ("success","data","periods") if key in history])
         if not history["success"] or not isinstance(history["periods"],list):raise ValueError("missing history")
         # Include the entire previous overlapping period. Count any ambiguous
         # overlaps twice rather than miss activity outside the current plan.
@@ -36,7 +35,12 @@ def usage(provider):
         for period in history["periods"]:
             end=datetime.fromisoformat(period["endDate"])
             begin=datetime.fromisoformat(period["startDate"])
-            amount=int(period["totalCredits"])
+            fields=("totalCredits","creditsUsed","totalCreditsUsed","credits","creditUsage","usedCredits")
+            amounts=[int(period[k]) for k in fields if k in period and type(period[k]) is int]
+            if not amounts:
+                print("Unknown historical counter", [k for k in period if k.isalpha() and k.lower().endswith(("usage","credits","used","count","total","amount")) and len(k)<25])
+                raise ValueError("unknown historical counter")
+            amount=max(amounts)
             if amount<0 or begin>end:raise ValueError("bad credit period")
             if end<month:continue
             if begin==datetime.fromisoformat(start):used=max(used,amount)
@@ -56,4 +60,4 @@ if __name__=="__main__":
             used,limit=check(name)
             print(name,"used",used,"capped headroom",limit-used)
         except Exception as exc:
-            print(name,"usage unverified",type(exc).__name__,str(exc) if isinstance(exc,KeyError) and str(exc).strip("\x27") in ("periods","totalCredits","startDate","endDate","success") else "")
+            print(name,"usage unverified",type(exc).__name__)
