@@ -55,11 +55,11 @@ button.map-button{background:#233543;color:#edf3f8;border:1px solid #456;border-
 <body>
 <header>
 <h1>RV Scout</h1>
-<p>Two bedrooms | Two full bathrooms | Laundry hookups | Under $30,000</p>
+<p>Two bedrooms | Two full bathrooms | Laundry hookups | Up to $35,000</p>
 </header>
 <main>
 <h2>Priority models</h2>
-<p>📌 Salem Hemisphere 356QB<br>📌 Wildwood Heritage Glen 356QB</p>
+<p>📌 Salem Hemisphere 356QB<br>📌 Wildwood Heritage Glen 356QB</p><details><summary>All ten tracked models</summary><p>Coachmen Chaparral 367BH<br>Palomino Puma 39DBT<br>Forest River Sierra 381RBOK<br>Keystone Avalanche 395BH<br>Heartland Milestone 386BH<br>Forest River Sabre 38DBQ<br>Forest River Sandpiper 383RBLOK<br>Keystone Avalanche 396BH</p><p>Each year and listing must independently meet the layout requirements.</p></details>
 <p id="status">Loading inventory...</p>
 <p><small>Default view shows listings with both a seller-page asking price and advertised availability, checked within the last 48 hours. Sold and removed listings are excluded. Actual stock can change; call the seller before traveling. Bedroom, full-bath and laundry details still require confirmation.</small></p>
 <div class="controls">
@@ -70,13 +70,13 @@ button.map-button{background:#233543;color:#edf3f8;border:1px solid #456;border-
 <option value="recent">Recently observed</option>
 <option value="distance">Nearest to Woods Hole</option>
 </select>
-<label><input type="checkbox" id="budget" checked> Under $30,000</label>
+<label><input type="checkbox" id="budget" checked> Up to $35,000</label>
 <label><input type="checkbox" id="unknown" checked> Include unknown prices</label>
 <label><input type="checkbox" id="unconfirmed" checked> Show complete listings with unconfirmed availability</label>
 </div>
 <section class="map-panel">
 <h2>Nationwide RV map</h2>
-<p class="map-note">Green = below $30,000 · blue = over budget · gray = price unknown · orange = Woods Hole ferry terminal. Pins follow the selected filters and show approximate city centers. Unconfirmed leads appear only when enabled.</p>
+<p class="map-note">Green = at or below $35,000 · blue = over budget · gray = price unknown · orange = Woods Hole ferry terminal. Pins follow the selected filters and show approximate city centers. Unconfirmed leads appear only when enabled.</p>
 <div class="map-controls"><label>Map listings <select id="map-scope"><option value="all">All visible availability groups</option><option value="filtered" selected>Match card filters</option></select></label><button class="map-button" id="nationwide" type="button">Show whole USA</button></div>
 <div id="rv-map" role="region" aria-label="Map of RV search leads"></div>
 <p id="map-status" class="map-note" aria-live="polite">Loading map and city coordinates…</p>
@@ -189,7 +189,7 @@ function drawMap(list){
     }
     for(const group of groups.values()){
         const loc=group[0].loc;
-        const under=group.some(x=>x.price&&x.price<30000), priced=group.some(x=>x.price);
+        const under=group.some(x=>x.price&&x.price<=35000), priced=group.some(x=>x.price);
         const popup=document.createElement("div");
         const heading=document.createElement("strong");
         heading.textContent=loc.city+", "+loc.state;
@@ -335,7 +335,7 @@ function draw(){
     const q=$("search").value.toLowerCase();
     const all=leads.filter(x=>individual(x));
     const candidates=all.filter(x=>complete(x)&&(verified(x)||$("unconfirmed").checked)&&JSON.stringify(x).toLowerCase().includes(q));
-    let list=candidates.filter(x=>!$("budget").checked || (x.price && x.price<30000) || ($("unknown").checked && !x.price));
+    let list=candidates.filter(x=>!$("budget").checked || (x.price && x.price<=35000) || ($("unknown").checked && !x.price));
     if($("sort").value==="price"){
         list.sort((a,b)=>(a.price||Infinity)-(b.price||Infinity));
     }else if($("sort").value==="distance"){
@@ -345,7 +345,7 @@ function draw(){
     }else{
         list.sort((a,b)=>Number(b.model.includes("356QB"))-Number(a.model.includes("356QB")));
     }
-    list.sort((a,b)=>Number(verified(b))-Number(verified(a)) || Number(Boolean(b.price&&b.price<30000))-Number(Boolean(a.price&&a.price<30000)));
+    list.sort((a,b)=>Number(verified(b))-Number(verified(a)) || Number(Boolean(b.price&&b.price<=35000))-Number(Boolean(a.price&&a.price<=35000)));
     drawMap($("map-scope").value==="all"?candidates:list);
     $("cards").replaceChildren();$("review-cards").replaceChildren();$("review-section").hidden=!$("unconfirmed").checked;
     for(const x of list){
@@ -381,8 +381,8 @@ function draw(){
     }
     if(!list.some(verified))$("cards").textContent="No complete, seller-verified units match your filters. The scanner is withholding incomplete listings rather than showing broken images or unknown prices.";
     if($("unconfirmed").checked&&!list.some(x=>!verified(x)))$("review-cards").textContent="No additional leads match the filters.";
-    const active=all.filter(verified), under=active.filter(x=>x.price&&x.price<30000), photos=active.filter(complete);
-    $("status").textContent=active.length+" seller-verified price and availability · "+under.length+" seller-verified under $30,000 · "+photos.length+" with all three images · "+all.filter(x=>complete(x)&&!verified(x)).length+" availability unconfirmed · "+list.length+" cards displayed · last search: "+(lastUpdated||"Not yet run")+" · Pending checks: "+(qualityGate.missing_current_price||0)+" pricing, "+(qualityGate.missing_images||0)+" photos · "+(qualityGate.sources_extracted||0)+" full pages retrieved · "+(qualityGate.sources_unresolved||0)+" unresolved";
+    const active=all.filter(verified), under=active.filter(x=>x.price&&x.price<=35000), photos=active.filter(complete);
+    $("status").textContent=active.length+" seller-verified price and availability · "+under.length+" seller-verified at or below $35,000 · "+photos.length+" with all three images · "+all.filter(x=>complete(x)&&!verified(x)).length+" availability unconfirmed · "+list.length+" cards displayed · last search: "+(lastUpdated||"Not yet run")+" · Pending checks: "+(qualityGate.missing_current_price||0)+" pricing, "+(qualityGate.missing_images||0)+" photos · "+(qualityGate.sources_extracted||0)+" full pages retrieved · "+(qualityGate.sources_unresolved||0)+" unresolved";
 }
 function checkBrowserImage(url){return new Promise(resolve=>{const img=new Image();let done=false;const finish=ok=>{if(done)return;done=true;clearTimeout(timer);resolve(ok);};const timer=setTimeout(()=>finish(false),10000);img.onload=()=>finish(img.naturalWidth>=300&&img.naturalHeight>=160);img.onerror=()=>finish(false);img.referrerPolicy="no-referrer";img.src=url;});}
 fetch("inventory.json",{cache:"no-store"})
