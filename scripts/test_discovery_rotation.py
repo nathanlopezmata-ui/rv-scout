@@ -1,5 +1,5 @@
 """Offline regression tests for candidate freshness and source rotation."""
-import sys,unittest
+import sys,unittest,json
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -23,6 +23,14 @@ class FreshDiscovery(unittest.TestCase):
  def test_canonical_host_aliases(self):
   self.assertEqual(ep.dealer_host("https://www.bluecompassrv.com/product/a"),ep.dealer_host("https://bluecompassrv.com/product/b"))
   self.assertEqual(ep.dealer_host("https://m.bluecompassrv.com/product/c"),"bluecompassrv.com")
+ def test_schema_org_product_url_type(self):
+  x=lead(stock="100")
+  data={"@type":"https://schema.org/Product","name":x["title"],"sku":"100","url":x["url"],"offers":{"price":24500,"priceCurrency":"USD","availability":"https://schema.org/InStock"}}
+  raw='<script type="application/ld+json">'+json.dumps(data)+'</script>'
+  self.assertIsNotNone(ep.exact_product(x,raw))
+  self.assertEqual(ep.parse_offer(x,"",raw,x["title"])["price"],24500)
+  data["@type"]="https://schema.org/ItemList"
+  self.assertIsNone(ep.exact_product(x,'<script type="application/ld+json">'+json.dumps(data)+'</script>'))
  def test_budget_boundary_not_changed(self):
   self.assertEqual(ep.TRACKED[:2],("Salem Hemisphere 356QB","Wildwood Heritage Glen 356QB"))
   self.assertEqual(len(ep.TRACKED),10)
