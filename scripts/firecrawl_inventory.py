@@ -21,6 +21,12 @@ def main():
     if not key:raise SystemExit("Firecrawl secret missing")
     d=json.loads(q.PATH.read_text())
     q.REVIEWED={k:{kind:(v[kind],v["source"]) for kind in q.KINDS} for k,v in REFERENCE.items()}
+    # Independently inspected exact-year exterior and interior examples.
+    q.REVIEWED["2017|Forest River Sierra 381RBOK"]={
+      "floorplan":("https://assets-cdn.interactcp.com/interactrv/unit_tech_drawing/unit_tech_drawing_201706270911576158452617.jpg?modified=0428202519374618",q.SEEDS[0][2]),
+      "exterior":("https://d1gn2w3at35yty.cloudfront.net/media/unit_media/11706836/141.jpg","https://berrylandcampers.com/trailers/fifth-wheel/forest-river/forest-river/sierra/N044424/overview"),
+      "interior":("https://res.cloudinary.com/outdoorsy/image/upload/c_limit,w_2880,h_2160/t_odw,a_exif,q_auto,f_webp,h_576,w_768,c_fill/v1525460688/p/rentals/29594/images/pdp8chglfun48jk7lfau.jpg","https://www.outdoorsy.com/rv-rental/lenoir_nc/2017_forest-river_sierra_29594-listing")
+    }
     for m,t,u in q.SEEDS:
         d["leads"].setdefault(u,{"model":m,"title":t,"url":u,"snippet":"","history":[],"first_seen":q.STAMP,"last_seen":q.STAMP})
     # Retain independently verified complete records until their evidence expires.
@@ -94,7 +100,7 @@ def main():
             q.apply_evidence(x,parsed,"firecrawl_full_page")
             x["individual"]=True;x["last_seen"]=q.STAMP
             x["indexed_status"]=parsed["availability"]
-            if set(g)==set(q.KINDS) and x.get("price_evidence")=="seller_page":
+            if set(g)==set(q.KINDS) and x.get("price_evidence")=="seller_page" and x.get("indexed_status")!="unavailable":
                 x["verified_gallery"]=g;x["publish_ready"]=True
             row["publish_ready"]=x["publish_ready"]
             print(json.dumps({k:v for k,v in row.items() if k!="downloads"}),flush=True)
