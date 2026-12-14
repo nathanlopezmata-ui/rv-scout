@@ -46,3 +46,14 @@ class Staging(unittest.TestCase):
         history={"success":True,"periods":[{"startDate":q.NOW.replace(day=1).isoformat(),"endDate":day,"totalCredits":810}]}
         with patch.object(quota,"read",side_effect=[current,history]):
             with self.assertRaises(RuntimeError):quota.check("firecrawl",10)
+    def test_inventory(self):
+        path="/product/used-2019-forest-river-salem-hemisphere-356qb-123-5"
+        raw=f"[Photo]({path}) [Second]({path}?utm_source=a) [Other](https://bad.example{path})"
+        links=list(e.inventory_links(self.x['url'],raw))
+        self.assertEqual(len(links),1)
+        self.assertEqual(links[0]["model"],e.TRACKED[0])
+        self.assertNotIn("price",links[0])
+    def test_access_history(self):
+        self.x.update(last_evidence_error="page_status_403",full_page_checked=q.STAMP)
+        self.assertEqual(e.excluded_hosts([self.x]),{"dealer.example"})
+        self.assertFalse(e.eligible(dict(self.x,url="https://www.youtube.com/watch?v=123")))

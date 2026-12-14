@@ -28,7 +28,10 @@ def eligible(x):
     t=x.get("title","")
     if u.scheme!="https" or not u.hostname or not q.identity(x,t):return False
     if re.match(r"^(?:aws-test|staging|stage|dev|test|qa)[.-]",dealer_host(x["url"])):return False
-    if not re.search(r"\bused\b|\bpre[- ]owned\b",t,re.I):return False
+    if any(dealer_host(x["url"])==host or dealer_host(x["url"]).endswith("."+host) for host in NON_DEALERS):return False
+    if not re.search(r"\bused\b|\bpre[- ]owned\b",t,re.I):
+        if not (re.search(r"(?i)\b(?:stock\s*#|RV for Sale in)",t) and
+                re.search(r"(?i)\b(?:used|pre[- ]owned)\b",x.get("snippet","")+" "+u.path)):return False
     if re.search(r"\b(?:sold|inventory|floorplans|specifications|rvs for sale|campers for sale|values)\b",t,re.I):return False
     if x.get("availability")=="unavailable" or x.get("indexed_status")=="unavailable":
         # A newer search snippet is not evidence of renewed availability. Require
@@ -104,8 +107,11 @@ def parse_offer(x,raw,raw_html,title):
     base=q.listing_sections(x,raw,title)
     # A title, canonical fetched URL, and exact product/stock binding are all required.
     if not (q.identity(x,title) or base):return None
+    if not re.search(r"(?i)\b(?:used|pre[- ]owned)\b",title+" "+raw[:1000]):
+        return None
     product=exact_product(x,raw_html,base["stock"] if base else "")
     if not product:return base
+    if re.search(r"(?i)\bnew\s+20\d\d\b",title):return None
     if not base and (q.stock_from(raw) or q.expected_stock(x)) not in ("",product[0]):return None
     sku,n=product
     if not sku:return base
@@ -222,3 +228,29 @@ def reference_specs(x,title,markdown):
     facts=q.layout(core[:18000])
     if facts["status"]=="mismatch":return {}
     return {k:facts[k] for k in ("two_full_baths","two_private_rooms") if facts.get(k)}
+
+NON_DEALERS={"youtube.com","youtu.be","tiktok.com","instagram.com","facebook.com","jdpower.com","pinterest.com"}
+
+def excluded_hosts(leads):
+    return {dealer_host(x["url"]) for x in leads
+            if x.get("last_evidence_error") in {"page_status_403","page_status_401","access_unavailable","page_status_429"}
+            and q.fresh(x.get("full_page_checked"),168)}
+
+def inventory_links(source,markdown):
+    """Follow only same-host used-unit links, never transfer page-level claims."""
+    from urllib.parse import urljoin,unquote
+    seen=set()
+    for match in re.finditer(r"(?<!!)\[([^\]\n]{1,220})\]\(([^)\s]+)\)",markdown[:300000]):
+        label,target=match.groups()
+        url=urljoin(source,target)
+        if dealer_host(url)!=dealer_host(source) or urlsplit(url).scheme!="https":continue
+        if urlsplit(url).username or urlsplit(url).password:continue
+        slug=unquote(urlsplit(url).path).rstrip("/").split("/")[-1].replace("-"," ")
+        if not re.search(r"(?i)\b(?:used|pre owned)\s+20\d\d\b",slug):continue
+        model=infer_model(slug)
+        if not model or listing_key(url) in seen:continue
+        if re.search(r"(?i)\b(?:sold|pending|unavailable)\b",label):continue
+        seen.add(listing_key(url))
+        yield {"url":url,"model":model,"title":label if q.identity({"title":slug,"model":model},label) and re.search(r"(?i)\bused\b",label) else slug,
+               "discovered_from":source,"snippet":"","history":[],"first_seen":q.STAMP,"last_seen":q.STAMP}
+        if len(seen)>=25:break

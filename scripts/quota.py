@@ -26,6 +26,9 @@ def usage(provider):
     month=datetime.now(timezone.utc).replace(day=1,hour=0,minute=0,second=0,microsecond=0)
     if datetime.fromisoformat(start)>month:
         history=read("https://api.firecrawl.dev/v2/team/credit-usage/historical","FIRECRAWL_API_KEY")
+        if isinstance(history.get("data"),dict) and "periods" in history["data"]:
+            history["periods"]=history["data"]["periods"]
+        print("Historical fields present",*[key for key in ("success","data","periods") if key in history])
         if not history["success"] or not isinstance(history["periods"],list):raise ValueError("missing history")
         # Include the entire previous overlapping period. Count any ambiguous
         # overlaps twice rather than miss activity outside the current plan.
@@ -53,4 +56,4 @@ if __name__=="__main__":
             used,limit=check(name)
             print(name,"used",used,"capped headroom",limit-used)
         except Exception as exc:
-            print(name,"usage unverified",type(exc).__name__)
+            print(name,"usage unverified",type(exc).__name__,str(exc) if isinstance(exc,KeyError) and str(exc).strip("\x27") in ("periods","totalCredits","startDate","endDate","success") else "")

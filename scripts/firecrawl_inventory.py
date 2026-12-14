@@ -67,7 +67,8 @@ def main():
     if os.getenv("HOLDOUT_TEST")=="1":
         # Exercise URLs outside the original hand-selected test inventory.
         pool=ep.holdout_pool(d["leads"].values())
-        targets=ep.choose_targets(pool,30 if direct else 12)
+        blocked=ep.excluded_hosts(d["leads"].values())
+        targets=ep.choose_targets([x for x in pool if ep.dealer_host(x["url"]) not in blocked],30 if direct else 12)
         for x in d["leads"].values():x["publish_ready"]=False
         if not direct:
             from quota import check
@@ -87,6 +88,9 @@ def main():
     try:
         for x in targets:
             row={"title":x["title"],"url":x["url"],"model":x["model"],"host":ep.dealer_host(x["url"])};report.append(row)
+            if holdout and row["host"] in blocked:
+                report.pop()
+                continue
             if not direct and ledger[month]>=850:
                 row["error"]="monthly_scan_cap";break
             if not direct:ledger[month]+=1
@@ -97,6 +101,7 @@ def main():
             try:
                 data,error=direct_pages.fetch(x["url"]) if direct else pilot.scrape(x["url"],key)
                 if error:
+                    if holdout and error in ("page_status_401","page_status_403","page_status_429","access_unavailable"):blocked.add(row["host"])
                     row["error"]=error
                     x["last_evidence_error"]=error
                     if error in ("api_http_401","api_http_402","api_http_403","api_http_429"):break

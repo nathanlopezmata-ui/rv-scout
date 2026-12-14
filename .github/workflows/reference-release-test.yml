@@ -5,6 +5,7 @@ on:
     paths: ['.github/workflows/reference-release-test.yml']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: rv-scout-reference-release-test
   cancel-in-progress: false
@@ -14,6 +15,15 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Recover prior discovery ledger and access exclusions
+        uses: actions/download-artifact@v4
+        with:
+          name: full-refresh-release-evidence
+          run-id: 49324316774
+          github-token: ${{ github.token }}
+          path: prior
+      - name: Reuse inventory data only
+        run: cp prior/site/inventory.json site/inventory.json
       - name: Install dependencies
         run: |
           python3 -m pip install --quiet Pillow beautifulsoup4 "transformers>=4.48,<5" playwright

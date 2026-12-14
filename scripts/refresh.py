@@ -31,7 +31,9 @@ def save():
     path.write_text(json.dumps(data, indent=2))
 
 holdout=os.getenv("HOLDOUT_TEST")=="1"
+blocked=ep.excluded_hosts(data["leads"].values())
 if holdout:
+    print("Excluded access-restricted hosts",len(blocked))
     from quota import check
     used,limit=check("tavily",14)
     data["credits"][month]=max(used,data["credits"][month])
@@ -60,7 +62,7 @@ half=now.hour//12
 scheduled=queries[:10] if holdout else queries[:2]+queries[2+half*4:6+half*4]
 for model, query in scheduled+[queries[10+(now.day+i)%5] for i in range(2)]:
     if model!="Discovery" and (holdout or now.day%2):
-        query=f'used "{model.split()[-1]}" {" ".join(model.split()[:-1])} "stock" "our price" in stock RV dealer -sold -specifications' 
+        query=f'used "{model.split()[-1]}" {model.split()[-2]} fifth wheel dealer used inventory for sale price' 
     if data["credits"][month] >= 900:
         break
     data["credits"][month] += 1
@@ -71,6 +73,7 @@ for model, query in scheduled+[queries[10+(now.day+i)%5] for i in range(2)]:
             "https://api.tavily.com/search",
             data=json.dumps({
                 "query": query,
+                "exclude_domains":sorted(blocked|ep.NON_DEALERS)[:100],
                 "search_depth": "basic",
                 "auto_parameters": False,
                 "max_results": 20,
@@ -89,6 +92,10 @@ for model, query in scheduled+[queries[10+(now.day+i)%5] for i in range(2)]:
             url = result.get("url", "")
             if urlsplit(url).scheme not in ("https", "http"):
                 continue
+            if ep.dealer_host(url) in blocked:continue
+            if holdout:
+                for lead in ep.inventory_links(url,result.get("raw_content") or ""):
+                    data["leads"].setdefault(lead["url"],lead)
             title = result.get("title", "")
             snippet = result.get("content", "")
             if model != "Discovery" and model.split()[-1].lower() not in (title + snippet).lower():
@@ -138,7 +145,9 @@ for url,title,snippet in [
 Path("/tmp/rv-scout-source-cache.json").write_text(json.dumps(source_cache))
 data["updated"] = stamp
 save()
-if holdout:raise SystemExit(0)
+if holdout:
+    print("Inventory URLs",len(data["leads"]),"linked",sum("discovered_from" in x for x in data["leads"].values()),"reserved",data["credits"][month])
+    raise SystemExit(0)
 # Search separately for exact-year/model reference images. Cache by model, not listing.
 # Image descriptions are search evidence, not dealer confirmation or unit photographs.
 catalog=data.setdefault("reference_catalog",{})
