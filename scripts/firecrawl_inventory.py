@@ -79,17 +79,19 @@ def main():
             q.PATH.write_text(json.dumps(d,indent=2))
             x["publish_ready"]=False
             x["full_page_checked"]=q.STAMP
+            x.pop("last_evidence_error",None)
             try:
                 data,error=pilot.scrape(x["url"],key)
                 if error:
                     row["error"]=error
+                    x["last_evidence_error"]=error
                     if error in ("api_http_401","api_http_402","api_http_403","api_http_429"):break
                     continue
                 row["retrieved"]=True
                 raw=data.get("markdown") or "";html=data.get("rawHtml") or ""
                 parsed=ep.parse_offer(x,raw,html,(data.get("metadata") or {}).get("title",""))
                 if not parsed:
-                    row["error"]="identity_or_stock_unresolved";continue
+                    row["error"]="identity_or_stock_unresolved";x["last_evidence_error"]=row["error"];continue
                 if pilot.sold_badge(parsed.get("offer",""),""):
                     parsed["availability"]="unavailable"
                 candidates,attrs,structured=pg.collect(x,parsed["core"],html,parsed["stock"])
@@ -103,7 +105,7 @@ def main():
                 x["individual"]=True;x["last_seen"]=q.STAMP
                 x["indexed_status"]=parsed["availability"]
                 if parsed["availability"]=="unavailable":
-                    row["error"]="unavailable";continue
+                    row["error"]="unavailable";x["last_evidence_error"]=row["error"];continue
                 if not parsed["price"]:
                     row["error"]="price_unresolved";continue
                 if not 5000<=parsed["price"]<=35000:
