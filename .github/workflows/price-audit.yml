@@ -40,7 +40,7 @@ jobs:
       - name: Reuse inventory data only
         if: steps.previous.outputs.run
         run: cp prior/site/inventory.json site/inventory.json
-      - name: Check unresolved seller prices without search credits or writes
+      - name: Compare exact-product price types without search credits or writes
         run: |
           python3 -m pip install --quiet Pillow beautifulsoup4
           python3 scripts/price_audit.py

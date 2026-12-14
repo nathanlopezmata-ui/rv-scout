@@ -13,11 +13,16 @@ def audit(x):
     parsed=ep.parse_offer(x,raw,data["rawHtml"],title)
     if not parsed:return {"error":"unbound"}
     core=parsed["core"]
+    product=ep.exact_product(x,data["rawHtml"],parsed["stock"])
     fields=[]
-    for i,line in enumerate(core.splitlines()):
-        if re.search(r"(?i)^(?:#+ *)?(?:sale price|price|stock|unit specs|specifications|similar|related|payment|msrp|financing|description|dealer details|estimated payments|\$[0-9])",line):
-            fields.append([i,re.sub(r"[^A-Za-z0-9#$., |:-]","",line)[:38]])
-        if len(fields)>=20:break
+    if product:
+        offers=product[1].get("offers") or []
+        for item in offers if isinstance(offers,list) else [offers]:
+            if not isinstance(item,dict):continue
+            specs=item.get("priceSpecification") or []
+            for spec in [item]+(specs if isinstance(specs,list) else [specs]):
+                if not isinstance(spec,dict):continue
+                fields.append({k:str(spec[k])[:65] for k in ("@type","price","priceType","priceCurrency","availability","validThrough","name") if k in spec})
     return dict(price=parsed["price"],reason=parsed["price_quote"],stock=parsed["stock"],
                 specs=ep.unit_specs_price(core),display=ep.corroborated_sale_price(core,parsed["stock"]),fields=fields)
 
