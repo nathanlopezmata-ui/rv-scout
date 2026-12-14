@@ -29,26 +29,28 @@ data["credits"].setdefault(month, 0)
 def save():
     path.write_text(json.dumps(data, indent=2))
 
-if slot in data["slots"] and data.get("verification_full_v4"):
+if slot in data["slots"] and data.get("verification_budget_v5"):
     raise SystemExit(0)
-data["verification_full_v4"]=True
+data["verification_budget_v5"]=True
 if slot not in data["slots"]:
     data["slots"].append(slot)
 data["slots"] = data["slots"][-70:]
 
-queries = [(m, f'used "{m}" used RV under $30000 in stock sale price two full baths private bunkhouse washer dryer dealer individual listing stock number')
+queries = [(m, f'used "{m}" used RV at or below $35000 in stock sale price two full baths private bunkhouse washer dryer dealer individual listing stock number')
            for m in models]
 queries += [
-    ("Discovery", "used fifth wheel two full bathrooms two bedrooms washer dryer hookups under $30000 for sale"),
-    ("Discovery", "used RV two full baths loft laundry prep under $30000 dealer"),
-    ("Discovery", "used fifth wheel two full bathrooms private bunkhouse washer dryer prep individual RV listing stock price"),
-    ("Discovery", "used destination trailer two full bathrooms two bedrooms washer dryer hookups individual listing"),
-    ("Discovery", "used fifth wheel two full baths bunkhouse under $30000 RV dealer stock number photos")
+    ("Discovery", "used fifth wheel two full bathrooms two bedrooms washer dryer hookups under $35000 for sale"),
+    ("Discovery", "used RV two full baths loft laundry prep under $35000 dealer"),
+    ("Discovery", "used fifth wheel two full bathrooms private bunkhouse washer dryer prep individual RV listing stock price at or below $35000"),
+    ("Discovery", "used destination trailer two full bathrooms two bedrooms washer dryer hookups individual listing at or below $35000"),
+    ("Discovery", "used fifth wheel two full baths bunkhouse under $35000 RV dealer stock number photos")
 ]
 
 source_cache={}
-model_offset=(now.day*2+now.hour//12)*6
-for model, query in [queries[(model_offset+i)%10] for i in range(6)]+[queries[10+(now.day+i)%5] for i in range(2)]:
+half=now.hour//12
+# Both priority 356QB models every cycle; four of the remaining eight per cycle.
+# All ten named models get coverage over the two daily runs.
+for model, query in queries[:2]+queries[2+half*4:6+half*4]+[queries[10+(now.day+i)%5] for i in range(2)]:
     if data["credits"][month] >= 900:
         break
     data["credits"][month] += 1
@@ -134,7 +136,7 @@ for x in data["leads"].values():
     yr=re.search(r"\b(?:19|20)\d{2}\b",x.get("title",""))
     if not yr: continue
     p=labelled_price(x.get("snippet",""))
-    if p is not None and p>=30000: continue
+    if p is not None and p>35000: continue
     if re.search(r"\b(?:sale pending|no longer available|sold out)\b",x.get("snippet",""),re.I): continue
     if layout_evidence(x.get("snippet",""))["status"]=="match" or p:
         targets[yr.group()+"|"+x["model"]]=x
