@@ -23,10 +23,14 @@ def main():
     q.REVIEWED={k:{kind:(v[kind],v["source"]) for kind in q.KINDS} for k,v in REFERENCE.items()}
     # Independently inspected exact-year exterior and interior examples.
     q.REVIEWED["2017|Forest River Sierra 381RBOK"]={
-      "floorplan":("https://assets-cdn.interactcp.com/interactrv/unit_tech_drawing/unit_tech_drawing_201706270911576158452617.jpg?modified=0428202519374618",q.SEEDS[0][2]),
+      "floorplan":("https://spec.dlrwebservice.com/3/rv/fp/2017-Forest-River-Sierra-381RBOK-fp.jpeg","https://www.rvusa.com/rv-guide/2017-forest-river-sierra-381rbok-fifth-wheel-specs-fp29525"),
       "exterior":("https://d1gn2w3at35yty.cloudfront.net/media/unit_media/11706836/141.jpg","https://berrylandcampers.com/trailers/fifth-wheel/forest-river/forest-river/sierra/N044424/overview"),
       "interior":("https://res.cloudinary.com/outdoorsy/image/upload/c_limit,w_2880,h_2160/t_odw,a_exif,q_auto,f_webp,h_576,w_768,c_fill/v1525460688/p/rentals/29594/images/pdp8chglfun48jk7lfau.jpg","https://www.outdoorsy.com/rv-rental/lenoir_nc/2017_forest-river_sierra_29594-listing")
     }
+    catalog=d.setdefault("reference_catalog",{})
+    sierra=catalog.setdefault("2017|Forest River Sierra 381RBOK",{})
+    guide="https://www.rvusa.com/rv-guide/2017-forest-river-sierra-381rbok-fifth-wheel-specs-fp29525"
+    sierra["source_pages"]=[guide]+[u for u in sierra.get("source_pages",[]) if u!=guide]
     for m,t,u in q.SEEDS:
         d["leads"].setdefault(u,{"model":m,"title":t,"url":u,"snippet":"","history":[],"first_seen":q.STAMP,"last_seen":q.STAMP})
     # Retain independently verified complete records until their evidence expires.
@@ -48,6 +52,7 @@ def main():
                 if len(targets)>=12:break
                 if pools[m]:targets.append(pools[m].pop(0))
     report=[]
+    reference_requests=0
     month=q.NOW.strftime("%Y-%m")
     slot=q.NOW.strftime("%Y-%m-%d")+str(q.NOW.hour//12)
     ledger=d.setdefault("firecrawl_credits",{})
@@ -95,7 +100,28 @@ def main():
             refs=q.gallery(x,[])
             # Prefer seller photos only when reference gallery is incomplete;
             # no credit-consuming vision calls are needed when reference categories are complete.
-            g=refs if set(refs)==set(q.KINDS) else q.gallery(x,candidates,d.get("reference_catalog",{}))
+            g=refs if set(refs)==set(q.KINDS) else q.gallery(x,candidates,catalog)
+            # Bounded rendered reference-page fallback, never used for offer evidence.
+            yr=re.search(r"\b(?:19|20)\d{2}\b",x["title"])
+            identity_key=yr.group()+"|"+x["model"] if yr else ""
+            entry=catalog.get(identity_key,{})
+            if set(g)!=set(q.KINDS) and reference_requests<2:
+                for src in entry.get("source_pages",[])[:3]:
+                    if src==x["url"] or reference_requests>=2 or ledger[month]>=850:continue
+                    reference_requests+=1;ledger[month]+=1
+                    q.PATH.write_text(json.dumps(d,indent=2))
+                    refdata,referror=pilot.scrape(src,key)
+                    if referror:continue
+                    meta=refdata.get("metadata") or {}
+                    reftext=refdata.get("markdown") or ""
+                    heading=" ".join(re.findall(r"(?m)^#{1,3}\s+([^\n]+)",reftext)[:3])
+                    if not (q.identity(x,meta.get("title") or "") or q.identity(x,heading)):continue
+                    ref_candidates=pilot.collect({**x,"url":src},reftext,refdata.get("rawHtml") or "","")
+                    for item in ref_candidates:
+                        item["source"]=src
+                    g=q.gallery(x,candidates+ref_candidates,catalog)
+                    if set(g)==set(q.KINDS):break
+            row["reference_requests_this_run"]=reference_requests
             row.update(candidate_count=len(candidates),gallery_categories=list(g),downloads=[{"url":u,**v} for u,v in details.items()])
             q.apply_evidence(x,parsed,"firecrawl_full_page")
             x["individual"]=True;x["last_seen"]=q.STAMP
