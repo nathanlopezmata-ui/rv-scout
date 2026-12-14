@@ -32,6 +32,9 @@ def save():
 
 holdout=os.getenv("HOLDOUT_TEST")=="1"
 blocked=ep.excluded_hosts(data["leads"].values())
+if holdout and slot in data["slots"] and data.get("verification_budget_v5"):
+    print("Use existing discovery in this slot without new search charges")
+    raise SystemExit(0)
 if holdout:
     print("Excluded access-restricted hosts",len(blocked))
     from quota import check

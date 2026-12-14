@@ -67,10 +67,16 @@ def main():
     if os.getenv("HOLDOUT_TEST")=="1":
         # Exercise URLs outside the original hand-selected test inventory.
         for x in d["leads"].values():
-            if x.get("last_evidence_error") in ("page_status_301","page_status_308"):
+            if x.get("last_evidence_error") in ("page_status_301","page_status_308") and not x.get("canonical_checked"):
+                x["canonical_checked"]=q.STAMP
                 x.pop("full_page_checked",None)
         pool=ep.holdout_pool(d["leads"].values())
         blocked=ep.excluded_hosts(d["leads"].values())
+        # A new marketplace parser can now resolve split titles and condition headings.
+        for candidate in pool:
+            if ep.dealer_host(candidate["url"])=="rvusa.com" and candidate.get("last_evidence_error")=="identity_or_stock_unresolved" and not candidate.get("split_condition_checked"):
+                candidate["split_condition_checked"]=q.STAMP
+                candidate.pop("full_page_checked",None)
         targets=ep.choose_targets([x for x in pool if ep.dealer_host(x["url"]) not in blocked],30 if direct else 12)
         for x in d["leads"].values():x["publish_ready"]=False
         if not direct:

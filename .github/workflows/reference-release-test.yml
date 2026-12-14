@@ -60,18 +60,6 @@ jobs:
           NO_CURATED_REFERENCES: '1'
           HOLDOUT_TEST: '1'
         run: python3 scripts/firecrawl_inventory.py
-      - name: Verify data quality and real inventory
-        env:
-          REQUIRE_REAL_MATCH: '1'
-          REQUIRE_BROAD_MATCH: '1'
-        run: python3 scripts/check_publication.py
-      - name: Verify browser, actual map and stock photo fallback
-        if: success() || failure()
-        env:
-          REQUIRE_REAL_MATCH: '1'
-        run: |
-          python3 -m playwright install chromium --with-deps
-          python3 scripts/check_browser.py
       - name: Retain actual test inventory
         if: always()
         uses: actions/upload-artifact@v4
@@ -81,3 +69,21 @@ jobs:
             site/inventory.json
             reference-pilot-report.json
           retention-days: 7
+
+      - name: Verify data quality and real inventory
+        env:
+          REQUIRE_REAL_MATCH: '1'
+          REQUIRE_BROAD_MATCH: '1'
+        run: python3 scripts/check_publication.py
+      - name: Verify browser, actual map and stock photo fallback
+        timeout-minutes: 5
+        if: success() || failure()
+        env:
+          REQUIRE_REAL_MATCH: '1'
+        run: |
+          if command -v google-chrome >/dev/null; then
+            export CHROMIUM_PATH="$(command -v google-chrome)"
+          else
+            python3 -m playwright install chromium
+          fi
+          python3 scripts/check_browser.py
