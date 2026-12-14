@@ -21,7 +21,7 @@ def infer_model(title):
 def dealer_host(url):
     """Normalize www/mobile host aliases; reject nonproduction staging endpoints."""
     host=(urlsplit(url).hostname or "").lower().rstrip(".")
-    return re.sub(r"^(?:www|m)\\.", "", host)
+    return re.sub(r"^(?:www|m)\.", "", host)
 
 def eligible(x):
     u=urlsplit(x.get("url",""))
