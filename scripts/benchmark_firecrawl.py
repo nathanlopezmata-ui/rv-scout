@@ -8,7 +8,7 @@ import research_full as q
 OUT=Path("firecrawl-benchmark.json")
 def canonical(url):
     p=urlsplit(url)
-    return (p.hostname or "").removeprefix("www."),p.path.rstrip("/")
+    return p.scheme,(p.hostname or "").removeprefix("www."),p.port or 443,p.path.rstrip("/"),p.query
 
 def scrape(url,key):
     headers={"Content-Type":"application/json"}

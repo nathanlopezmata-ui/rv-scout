@@ -63,7 +63,7 @@ def clean(s):
 def offer_price(s):
     """Use explicit asking-price hierarchy; never MSRP, payment or savings."""
     s=clean(s)
-    money=r"\$\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,6})(?:\.\d{2})?(?![\d,])"
+    money=r"\$\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,6})(?:\.00)?(?![\d,]|\.\d)"
     for label in [r"(?:our|dealer|special|sale|sales|asking|selling|internet|cash|current|listing)\s+price|clear\s*price",
                   r"(?<![\w])price",r"list\s+price"]:
         values={}

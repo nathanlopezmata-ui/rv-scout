@@ -21,7 +21,7 @@ assert.equal(find(rv("Used 2020 Heritage Glen 356QB | Moose Lake, MN","Location:
 assert.equal(find(rv("Used 2020 Heritage Glen 356QB","Location: Clinton, MO")).city,"Clinton");
 assert.equal(find(rv("Used 2020 Heritage Glen 356QB","Location: Clinton, MO\nLocation: Brainerd, MN")),null,"two explicit locations are ambiguous");
 assert.equal(find(rv("Used 2020 Heritage Glen 356QB","No city listed")),null);
-console.log("Five offline location tests passed");
 assert.equal(find({...rv("Used RV",""),seller_locations:["Clinton, MO"]}).city,"Clinton");
 assert.equal(find({...rv("Used RV | Brainerd, MN",""),seller_locations:["Clinton, MO"]}),null);
 assert.equal(find({...rv("Used RV",""),seller_locations:["Unresolved, MN"]}),null);
+console.log("Eight offline location tests passed");

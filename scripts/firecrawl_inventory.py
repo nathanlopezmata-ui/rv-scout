@@ -74,8 +74,8 @@ def main():
         blocked=ep.excluded_hosts(d["leads"].values())
         # A new marketplace parser can now resolve split titles and condition headings.
         for candidate in pool:
-            if ep.dealer_host(candidate["url"])=="rvusa.com" and candidate.get("last_verification_result")=="price_unresolved" and not candidate.get("headline_checked"):
-                candidate["headline_checked"]=q.STAMP
+            if ep.dealer_host(candidate["url"])=="rvusa.com" and candidate.get("last_verification_result")=="price_unresolved" and not candidate.get("price_type_checked"):
+                candidate["price_type_checked"]=q.STAMP
                 candidate.pop("full_page_checked",None)
             if ep.dealer_host(candidate["url"])=="rvusa.com" and candidate.get("last_evidence_error")=="identity_or_stock_unresolved" and not candidate.get("split_condition_checked"):
                 candidate["split_condition_checked"]=q.STAMP
@@ -93,10 +93,10 @@ def main():
     slot=q.NOW.strftime("%Y-%m-%d")+str(q.NOW.hour//12)
     ledger=d.setdefault("firecrawl_credits",{})
     ledger.setdefault(month,0)
-    if d.get("firecrawl_slot")==slot and os.getenv("HOLDOUT_TEST")!="1":
+    if d.get("firecrawl_slot")==slot and not holdout:
         print("Firecrawl already ran in this search slot; retain fresh inventory.")
         q.PATH.write_text(json.dumps(d,indent=2));return
-    d["firecrawl_slot"]=slot
+    if not direct:d["firecrawl_slot"]=slot
     try:
         for x in targets:
             row={"title":x["title"],"url":x["url"],"model":x["model"],"host":ep.dealer_host(x["url"])};report.append(row)
@@ -134,7 +134,7 @@ def main():
                 if statuses & {"soldout","outofstock","discontinued","preorder","presale"}:
                     parsed["availability"]="unavailable"
 
-                row.update(price=parsed["price"],layout=parsed["layout"],availability=parsed["availability"])
+                row.update(price=parsed["price"],price_quote=parsed["price_quote"],layout=parsed["layout"],availability=parsed["availability"])
                 x["seller_locations"]=ep.seller_locations(parsed["offer"])
                 q.apply_evidence(x,parsed,"direct" if direct else "firecrawl_full_page")
                 x["individual"]=True;x["last_seen"]=q.STAMP

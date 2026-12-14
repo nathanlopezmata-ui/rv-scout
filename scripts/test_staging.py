@@ -129,3 +129,37 @@ class Staging(unittest.TestCase):
         self.assertEqual(e.corroborated_sale_price(core,"12345"),39500)
         self.assertIsNone(e.corroborated_sale_price(core.replace("39,500","25,000",1),"12345"))
         self.assertIsNone(e.corroborated_sale_price(core,"99999"))
+    def test_budget_cents_not_rounded_down(self):
+        self.assertIsNone(q.offer_price("Sale Price: $35,000.99")[0])
+        self.assertEqual(q.offer_price("Sale Price: $35,000.00")[0],35000)
+    def test_changed_listing_query_rejected(self):
+        import benchmark_firecrawl as pilot
+        from io import BytesIO
+        page={"success":True,"data":{"metadata":{"url":"https://dealer.example/detail?id=2"}}}
+        with patch.object(pilot.urllib.request,"urlopen",return_value=BytesIO(json.dumps(page).encode())):
+            self.assertEqual(pilot.scrape("https://dealer.example/detail?id=1","")[1],"redirect_or_missing_identity")
+    def priced_product(self,current,other,kind,raw=""):
+        spec={"@type":"UnitPriceSpecification","price":other,"priceCurrency":"USD"}
+        if kind:spec["priceType"]=kind
+        offer={"@type":"Offer","price":current,"priceCurrency":"USD","availability":"https://schema.org/InStock","priceSpecification":spec}
+        node={"@type":"Product","sku":"STK111","name":self.title,"url":self.x["url"],"offers":offer}
+        html='<script type="application/ld+json">'+json.dumps(node)+'</script>'
+        return e.parse_offer(self.x,raw,html,self.title)
+    def test_struck_amounts(self):
+        for sale,former in [(46995,66700),(44899,48500),(40000,77700),(39500,55000),(50000,61200),(35000,49999)]:
+            raw=f"# {self.title}\nStock # STK111\nSale Price\n${sale:,}.00"
+            result=self.priced_product(f"{sale}.00",f"{former}.00","https://schema.org/StrikethroughPrice",raw)
+            self.assertEqual(result["price"],sale)
+    def test_only_historical(self):
+        for kind in ("StrikethroughPrice","https://schema.org/ListPrice","MSRP","InvoicePrice","UnknownPrice"):
+            self.assertIsNone(self.priced_product(None,25999,kind)["price"])
+    def test_current_conflict_remains_blocked(self):
+        for kind in (None,"https://schema.org/SalePrice"):
+            self.assertIsNone(self.priced_product(36500,32500,kind)["price"])
+        raw=f"# {self.title}\nStock # STK111\nSale Price $33,000"
+        self.assertIsNone(self.priced_product(36000,44000,"StrikethroughPrice",raw)["price"])
+    def test_discount_cannot_qualify_a_member_only_price(self):
+        self.assertFalse(e.current_price_field({"validForMemberTier":"VIP"}))
+    def test_new_title_blocks_used_body(self):
+        raw=f"# {self.title}\nStock # STK111\nSale Price $33,000"
+        self.assertIsNone(e.parse_offer(self.x,raw,"",self.title.replace("Used","New")))

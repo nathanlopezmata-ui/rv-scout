@@ -54,7 +54,7 @@ jobs:
           HOLDOUT_TEST: '1'
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
         run: python3 scripts/refresh.py
-      - name: Verify stock prices, public seller pages and exact-year references
+      - name: Verify current stock offers separately from historical prices
         env:
           DIRECT_PAGES: '1'
           NO_CURATED_REFERENCES: '1'

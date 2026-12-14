@@ -104,6 +104,17 @@ def exact_product(x,raw_html,stock=""):
     unique={json.dumps(n,sort_keys=True):(sku,n) for sku,n in products}
     return next(iter(unique.values())) if len(unique)==1 else None
 
+def current_price_field(obj):
+    """Only an unqualified or explicitly current cash amount can set asking price."""
+    if any(obj.get(k) is not None for k in ("billingDuration","billingIncrement","billingStart","eligibleTransactionVolume","validForMemberTier")):
+        return False
+    kind=obj.get("priceType")
+    if kind is None:return True
+    if not isinstance(kind,str):return False
+    # In particular, schema.org/StrikethroughPrice is a former price.
+    return re.split(r"[/#]",kind.rstrip("/"))[-1].lower() in {"saleprice","currentprice","sellingprice"}
+
+
 def parse_offer(x,raw,raw_html,title):
     """Use page text first, then exact-product structured evidence for missing fields."""
     if dealer_host(x["url"])=="rvusa.com":
@@ -124,9 +135,9 @@ def parse_offer(x,raw,raw_html,title):
         return None
     product=exact_product(x,raw_html,base["stock"] if base else "")
     if base and (sold_notice(title) or sold_notice(base["offer"])):base["availability"]="unavailable"
-    if not product:return base
     if re.search(r"(?i)\bnew\s+20\d\d\b",title):return None
-    if not base and (q.stock_from(raw) or q.expected_stock(x)) not in ("",product[0]):return None
+    if not product:return base
+    if not base and any(value and value!=product[0] for value in (q.stock_from(raw),q.expected_stock(x))):return None
     sku,n=product
     if not sku:return base
     offers=n.get("offers",[])
@@ -135,7 +146,7 @@ def parse_offer(x,raw,raw_html,title):
     for offer in offers:
         if not isinstance(offer,dict):continue
         statuses.add(str(offer.get("availability","")).split("/")[-1].lower())
-        if offer.get("billingDuration") or offer.get("billingIncrement"):continue
+        if not current_price_field(offer):continue
         if offer.get("priceCurrency")!="USD":continue
         # Some dealer platforms expose the exact asking price only through
         # Offer.priceSpecification. Reject monthly and conflicting prices.
@@ -149,7 +160,7 @@ def parse_offer(x,raw,raw_html,title):
             kinds={re.split(r"[/#]",str(t).rstrip("/"))[-1] for t in typ}
             if kinds and not kinds&{"PriceSpecification","UnitPriceSpecification"}:continue
             if spec.get("priceCurrency") not in (None,"USD"):continue
-            if spec.get("billingDuration") or spec.get("billingIncrement"):continue
+            if not current_price_field(spec):continue
             candidates.append(spec.get("price"))
         for candidate in candidates:
             try:
@@ -165,7 +176,9 @@ def parse_offer(x,raw,raw_html,title):
         base["availability"]="unavailable"
     elif base["availability"]!="unavailable" and statuses&{"instock","limitedavailability"}:
         base["availability"]="advertised_available"
-    if len(prices)==1:
+    if str(base.get("price_quote") or "").startswith("Conflicting"):
+        base["price"]=None
+    elif len(prices)==1:
         p=next(iter(prices))
         if not base["price"]:
             base["price"]=p;base["price_quote"]="Exact-stock USD structured offer"
