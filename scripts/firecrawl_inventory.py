@@ -54,7 +54,7 @@ def main():
     for m,t,u in q.SEEDS:
         d["leads"].setdefault(u,{"model":m,"title":t,"url":u,"snippet":"","history":[],"first_seen":q.STAMP,"last_seen":q.STAMP})
     for x in d["leads"].values():
-        x["publish_ready"]=bool(x.get("publish_ready") and x.get("price_evidence")=="seller_page" and q.fresh(x.get("price_checked")) and x.get("layout",{}).get("status")=="match" and x.get("availability")!="unavailable" and x.get("indexed_status")!="unavailable" and 1<=(x.get("price") or 0)<=35000 and set(x.get("verified_gallery",{}))==set(q.KINDS) and all(q.fresh(v.get("checked")) for v in x["verified_gallery"].values()))
+        x["publish_ready"]=bool(x.get("publish_ready") and x.get("price_evidence")=="seller_page" and q.fresh(x.get("price_checked")) and x.get("layout",{}).get("status")=="match" and x.get("availability")!="unavailable" and x.get("indexed_status")!="unavailable" and 5000<=(x.get("price") or 0)<=35000 and set(x.get("verified_gallery",{}))==set(q.KINDS) and all(q.fresh(v.get("checked")) for v in x["verified_gallery"].values()))
     targets=ep.choose_targets(list(d["leads"].values()),12)
     if os.getenv("HOLDOUT_TEST")=="1":
         # Exercise URLs outside the original hand-selected test inventory.
@@ -106,7 +106,7 @@ def main():
                     row["error"]="unavailable";continue
                 if not parsed["price"]:
                     row["error"]="price_unresolved";continue
-                if not 1<=parsed["price"]<=35000:
+                if not 5000<=parsed["price"]<=35000:
                     row["error"]="over_budget";continue
                 if parsed["layout"]["status"]!="match":
                     row["error"]="layout_"+parsed["layout"]["status"];continue
