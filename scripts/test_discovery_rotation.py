@@ -17,6 +17,12 @@ class FreshDiscovery(unittest.TestCase):
  def test_new_url_eligible(self):
   x=lead(stock="200")
   with patch.object(ep.q,"fresh",return_value=False):self.assertEqual(ep.choose_targets([x]),[x])
+ def test_nonproduction_dealer_endpoint_rejected(self):
+  x=lead(host="aws-test.bluecompassrv.com")
+  self.assertFalse(ep.eligible(x))
+ def test_canonical_host_aliases(self):
+  self.assertEqual(ep.dealer_host("https://www.bluecompassrv.com/product/a"),ep.dealer_host("https://bluecompassrv.com/product/b"))
+  self.assertEqual(ep.dealer_host("https://m.bluecompassrv.com/product/c"),"bluecompassrv.com")
  def test_budget_boundary_not_changed(self):
   self.assertEqual(ep.TRACKED[:2],("Salem Hemisphere 356QB","Wildwood Heritage Glen 356QB"))
   self.assertEqual(len(ep.TRACKED),10)
