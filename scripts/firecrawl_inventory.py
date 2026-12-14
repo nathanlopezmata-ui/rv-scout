@@ -45,6 +45,17 @@ def discover_references(x,entry,d):
     except Exception as exc:
         print("Reference search error:",type(exc).__name__,flush=True)
 
+def outcome_counts(report):
+    """A verified exclusion is a resolved decision, never a publication success."""
+    excluded={"over_budget","unavailable","layout_mismatch"}
+    counts=Counter(row.get("error") for row in report)
+    return {
+        "sources_requested":len(report),
+        "sources_excluded":sum(counts[reason] for reason in excluded),
+        "sources_unresolved":sum(n for reason,n in counts.items() if reason and reason not in excluded),
+        "over_budget":counts["over_budget"],
+    }
+
 def main():
     key=os.getenv("FIRECRAWL_API_KEY","")
     holdout=os.getenv("HOLDOUT_TEST")=="1"
@@ -219,11 +230,10 @@ def main():
     finally:
         ready=[x for x in d["leads"].values() if x.get("publish_ready")]
         failures=dict(Counter(x.get("error","complete") for x in report))
-        d["quality_gate"]={"checked":q.STAMP,"sources_requested":len(targets),"sources_extracted":sum(bool(x.get("retrieved")) for x in report),"sources_unresolved":sum("error" in x for x in report),"complete":len(ready),"complete_under_budget":len(ready),"confirmed_complete":sum(x.get("availability")=="advertised_available" for x in ready),"missing_images":sum(x.get("error")=="photos_incomplete" for x in report),"missing_current_price":sum(x.get("error") in ("price_unresolved","price_conflict") for x in report),"models_attempted":sorted({x["model"] for x in report}),"hosts_attempted":sorted({x["host"] for x in report if x["host"]}),"failure_categories":failures,"reference_requests":reference_requests}
+        d["quality_gate"]={"checked":q.STAMP,"sources_extracted":sum(bool(x.get("retrieved")) for x in report),"complete":len(ready),"complete_under_budget":len(ready),"confirmed_complete":sum(x.get("availability")=="advertised_available" for x in ready),"missing_images":sum(x.get("error")=="photos_incomplete" for x in report),"missing_current_price":sum(x.get("error") in ("price_unresolved","price_conflict") for x in report),"models_attempted":sorted({x["model"] for x in report}),"hosts_attempted":sorted({x["host"] for x in report if x["host"]}),"failure_categories":failures,"reference_requests":reference_requests}
         retrieved=[r for r in report if r.get("retrieved")]
         d["quality_gate"].update(
-            sources_requested=len(report),
-            sources_unresolved=sum("error" in r for r in report),
+            **outcome_counts(report),
             models_retrieved=sorted({r["model"].casefold() for r in retrieved}),
             hosts_retrieved=sorted({r["host"] for r in retrieved}),
             identities_resolved=sum("availability" in r for r in report),

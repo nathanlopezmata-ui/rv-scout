@@ -174,3 +174,8 @@ class Staging(unittest.TestCase):
     def test_conditional_price(self):
         for label in ("Member price $23,000","Sale Price $24,000 with dealer financing","Price $34,999 after trade-in"):
             self.assertIsNone(q.offer_price(label)[0])
+    def test_decisions_are_separate_from_missing_evidence(self):
+        from firecrawl_inventory import outcome_counts
+        rows=[{"error":e} for e in ("over_budget","unavailable","layout_mismatch","price_unresolved","layout_unknown","page_status_403")]
+        self.assertEqual(outcome_counts(rows+[{"publish_ready":True}]),
+                         dict(sources_requested=7,sources_excluded=3,sources_unresolved=3,over_budget=1))
