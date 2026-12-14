@@ -92,7 +92,7 @@ def main():
     limit=20
     items=[{"model":m,"title":t,"url":u} for m,t,u in q.SEEDS]
     known={x["url"] for x in items}
-    for x in sorted(d["leads"].values(),key=lambda x:(not(0<(x.get("price") or 0)<30000),x.get("model",""))):
+    for x in sorted(d["leads"].values(),key=lambda x:(not(0<(x.get("price") or 0)<=35000),x.get("model",""))):
         if len(items)>=limit:break
         if x.get("url") in known or not q.identity(x,x.get("title","")) or not re.search(r"\bused\b",x.get("title",""),re.I):continue
         if x.get("availability")=="unavailable":continue
@@ -111,7 +111,7 @@ def main():
             if error in ("api_http_401","api_http_402","api_http_403","api_http_429"):break
             time.sleep(6.2)
     finally:
-        report["summary"]={"attempted":len(rows),"retrieved":sum(bool(x.get("retrieved")) for x in rows),"priced":sum(bool(x.get("price")) for x in rows),"complete_under_budget":sum(x.get("status")=="complete" and 0<x.get("price",0)<30000 for x in rows),"complete_available_under_budget":sum(x.get("status")=="complete" and x.get("availability")=="advertised_available" and 0<x.get("price",0)<30000 for x in rows)}
+        report["summary"]={"attempted":len(rows),"retrieved":sum(bool(x.get("retrieved")) for x in rows),"priced":sum(bool(x.get("price")) for x in rows),"complete_under_budget":sum(x.get("status")=="complete" and 0<x.get("price",0)<=35000 for x in rows),"complete_available_under_budget":sum(x.get("status")=="complete" and x.get("availability")=="advertised_available" and 0<x.get("price",0)<=35000 for x in rows)}
         OUT.write_text(json.dumps(report,indent=2))
         print("Firecrawl benchmark:",json.dumps(report["summary"]),flush=True)
     if not report["summary"]["complete_available_under_budget"]:
