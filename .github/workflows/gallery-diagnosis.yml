@@ -1,0 +1,33 @@
+name: RV Scout focused gallery diagnosis
+on:
+  push:
+    branches: [full-page-evidence-rebuild]
+    paths: ['.github/workflows/gallery-diagnosis.yml']
+permissions:
+  contents: read
+concurrency:
+  group: rv-scout-gallery-diagnosis
+  cancel-in-progress: false
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install diagnostic dependencies
+        run: |
+          python3 -m pip install --quiet Pillow beautifulsoup4 "transformers>=4.48,<5"
+          python3 -m pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - name: Validate two dealer galleries only
+        env:
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+        run: |
+          python3 -m compileall -q scripts
+          python3 scripts/pilot_gallery.py
+      - name: Preserve diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gallery-diagnostics
+          path: gallery-diagnostics.json
+          retention-days: 7
