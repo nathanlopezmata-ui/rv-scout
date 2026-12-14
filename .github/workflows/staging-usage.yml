@@ -1,0 +1,19 @@
+name: Read staging usage
+on:
+  push:
+    branches: [full-page-evidence-rebuild]
+    paths: ['.github/workflows/staging-usage.yml']
+permissions:
+  contents: read
+jobs:
+  usage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read usage totals only
+        env:
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+        run: python3 scripts/quota.py
