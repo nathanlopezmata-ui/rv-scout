@@ -109,6 +109,12 @@ def parse_offer(x,raw,raw_html,title):
     if dealer_host(x["url"])=="rvusa.com":
         raw=marketplace_sections(x,raw)
     base=q.listing_sections(x,raw,title)
+    if base and dealer_host(x["url"])=="rvusa.com":
+        price,quote=unit_specs_price(base["core"])
+        if price and base["price"] is None:
+            base["price"],base["price_quote"]=price,quote
+        elif (price and base["price"]!=price) or (not price and quote):
+            base["price"],base["price_quote"]=None,"Conflicting unit spec prices"
     # A title, canonical fetched URL, and exact product/stock binding are all required.
     if not (q.identity(x,title) or base):return None
     if not re.search(r"(?i)\b(?:used|pre[- ]owned)\b",title+" "+raw[:1000]):
@@ -283,3 +289,20 @@ def marketplace_sections(x,raw):
             status="Status: Available"
             break
     return f"# Used {heading[1]}\nLocation: {city}, {state}\n{status}\n{body}"
+
+def unit_specs_price(core):
+    """RVUSA display cards can split price labels and values into separate headings."""
+    start=re.search(r"(?im)^\s*(?:#+\s*)?(?:unit specs|unit specifications)\s*$",core)
+    if not start:return None,None
+    fields=re.split(r"(?im)^\s*(?:#+\s*)?(?:similar|related|estimated payments|financing|payment calculator|description|dealer information|contact dealer|recommended)\b",core[start.end():],maxsplit=1)[0][:3500]
+    values={}
+    for label,amount in re.findall(r"(?im)^[#*| \t]*(sale price|price)[ \t:|]*(?:\n[#*| \t]*)?\$([\d,]{4,7})(?:\.00)?[ \t|]*$",fields):
+        if not re.fullmatch(r"\d{4,6}|\d{1,3},\d{3}",amount):continue
+        values.setdefault(label.lower(),set()).add(int(amount.replace(",","")))
+    for label in ("sale price","price"):
+        if label in values:
+            if len(values[label])!=1:return None,"Conflicting unit spec prices"
+            value=next(iter(values[label]))
+            if 5000<=value<=200000:return value,f"Unit specs {label} ${value:,}"
+            break
+    return None,None

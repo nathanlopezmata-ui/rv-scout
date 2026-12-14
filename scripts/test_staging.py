@@ -119,3 +119,8 @@ class Staging(unittest.TestCase):
         catalog={e.identity_key(self.x):{"verified_reference":{"interior":item,"exterior":item}}}
         with patch.object(q,"image_bytes",return_value=(None,"abc",23)),patch.object(q,"REVIEWED",{}):
             self.assertEqual(len(q.gallery(self.x,[],catalog)),1)
+    def test_marketplace_prices(self):
+        body="### Unit Specs\nPrice\n## $66,700.00\nSale Price\n## $35,000.00\n### Similar Units\nSale Price $9,999"
+        self.assertEqual(e.unit_specs_price(body)[0],35000)
+        self.assertIsNone(e.unit_specs_price(body.replace("### Similar Units",""))[0])
+        self.assertIsNone(e.unit_specs_price("Unit Specs\nPrice $6,700/mo\nMSRP $32,000")[0])

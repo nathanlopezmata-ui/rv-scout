@@ -74,6 +74,9 @@ def main():
         blocked=ep.excluded_hosts(d["leads"].values())
         # A new marketplace parser can now resolve split titles and condition headings.
         for candidate in pool:
+            if ep.dealer_host(candidate["url"])=="rvusa.com" and candidate.get("last_verification_result")=="price_unresolved" and not candidate.get("unit_specs_checked"):
+                candidate["unit_specs_checked"]=q.STAMP
+                candidate.pop("full_page_checked",None)
             if ep.dealer_host(candidate["url"])=="rvusa.com" and candidate.get("last_evidence_error")=="identity_or_stock_unresolved" and not candidate.get("split_condition_checked"):
                 candidate["split_condition_checked"]=q.STAMP
                 candidate.pop("full_page_checked",None)
@@ -139,6 +142,8 @@ def main():
                 if parsed["availability"]=="unavailable":
                     row["error"]="unavailable";x["last_evidence_error"]=row["error"];continue
                 if not parsed["price"]:
+                    if holdout:
+                        row["pricing_context"]=[re.sub(r"[^a-zA-Z0-9 $.,:|#-]"," ",m.group())[:105] for m in re.finditer(r"(?im)^[#* |]*(?:sale price|price|asking price|list price|msrp|\$[0-9,]+)\b[^\n]{0,35}",parsed["core"][:10000])][:6]
                     row["error"]="price_unresolved";continue
                 if not 5000<=parsed["price"]<=35000:
                     row["error"]="over_budget";continue
