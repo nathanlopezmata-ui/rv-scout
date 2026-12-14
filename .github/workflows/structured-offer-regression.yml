@@ -1,0 +1,20 @@
+name: RV Scout structured-offer offline regression
+on:
+  push:
+    branches: [full-page-evidence-rebuild]
+    paths:
+      - '.github/workflows/structured-offer-regression.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install offline dependencies
+        run: python3 -m pip install --quiet pillow beautifulsoup4
+      - name: Compile and validate dealer offers and map
+        run: |
+          python3 -m compileall -q scripts
+          python3 scripts/test_discovery_rotation.py
+          node scripts/test_map_locations.cjs
