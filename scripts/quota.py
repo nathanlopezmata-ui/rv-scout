@@ -20,6 +20,7 @@ def usage(provider):
     data=read("https://api.firecrawl.dev/v2/team/credit-usage","FIRECRAWL_API_KEY")["data"]
     total=int(data["planCredits"])
     start=data.get("billingPeriodStart")
+    print("Firecrawl plan",total,"remaining",int(data["remainingCredits"]),"period start",str(start)[:10] if start and str(start)[:4].isdigit() else "unspecified")
     if start and datetime.fromisoformat(start)>datetime.now(timezone.utc).replace(day=1,hour=0,minute=0,second=0,microsecond=0):
         raise ValueError("partial month")
     return total-int(data["remainingCredits"]),min(850,total)
