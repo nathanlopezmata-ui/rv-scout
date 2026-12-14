@@ -30,7 +30,7 @@ def main():
             b["availability"]="unconfirmed"
             c["price_evidence"]="unknown"
             d["verified_gallery"].pop("interior")
-            e["price"]=35000
+            e["price"]=35001
             f=fixture(6);f["availability"]="unavailable"
             g=fixture(7)
             sample={"updated":STAMP,"leads":{x["url"]:x for x in (a,b,c,d,e,f,g)}}
