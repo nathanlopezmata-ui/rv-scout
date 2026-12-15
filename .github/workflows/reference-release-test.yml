@@ -49,7 +49,7 @@ jobs:
           python3 -m compileall -q scripts
           python3 -m unittest discover -s scripts
           node scripts/test_map_locations.cjs
-      - name: Discover only when the previous search slot expires
+      - name: Rotate dealer URL patterns within the existing discovery budget
         env:
           HOLDOUT_TEST: '1'
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
