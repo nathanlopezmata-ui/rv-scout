@@ -179,3 +179,27 @@ class Staging(unittest.TestCase):
         rows=[{"error":e} for e in ("over_budget","unavailable","layout_mismatch","price_unresolved","layout_unknown","page_status_403")]
         self.assertEqual(outcome_counts(rows+[{"publish_ready":True}]),
                          dict(sources_requested=7,sources_excluded=3,sources_unresolved=3,over_budget=1))
+
+class SellerDiscovery(unittest.TestCase):
+    def test_year_first_links(self):
+        url="https://dealer.example/listing/2021-Forest+River-Salem+Hemisphere+356QB-123456"
+        title="Used 2021 Salem Hemisphere 356QB"
+        def links(t,u=url):
+            return list(e.inventory_links("https://dealer.example/search",f"[{t}]({u})"))
+        self.assertTrue(e.eligible(links(title)[0]))
+        self.assertNotIn("availability",links(title)[0])
+        for bad in ("Sold "+title,title[5:],title.replace("2021","2022"),title.replace("356QB","395BH")):
+            self.assertFalse(links(bad))
+        self.assertFalse(links(title,url[:-6]))
+    def test_nested_currency(self):
+        x=unit(e.TRACKED[0],111)
+        def price(currency=None,spec_currency="USD"):
+            offer={"price":10000,"priceSpecification":{"price":35000,"priceCurrency":spec_currency}}
+            if currency:offer["priceCurrency"]=currency
+            obj={"@type":"Product","name":x["title"],"url":x["url"],"sku":"STK111","offers":offer}
+            html='<script type="application/ld+json">'+json.dumps(obj)+'</script>'
+            return e.parse_offer(x,"",html,x["title"])["price"]
+        self.assertEqual(price(),35000)
+        self.assertIsNone(price("CAD"))
+        self.assertIsNone(price(spec_currency=None))
+        self.assertIsNone(price("USD"))

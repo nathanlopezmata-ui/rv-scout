@@ -147,10 +147,11 @@ def parse_offer(x,raw,raw_html,title):
         if not isinstance(offer,dict):continue
         statuses.add(str(offer.get("availability","")).split("/")[-1].lower())
         if not current_price_field(offer):continue
-        if offer.get("priceCurrency")!="USD":continue
+        currency=offer.get("priceCurrency")
+        if currency not in (None,"USD"):continue
         # Some dealer platforms expose the exact asking price only through
         # Offer.priceSpecification. Reject monthly and conflicting prices.
-        candidates=[offer.get("price")]
+        candidates=[offer.get("price")] if currency=="USD" else []
         specs=offer.get("priceSpecification") or []
         if isinstance(specs,dict):specs=[specs]
         for spec in specs:
@@ -159,7 +160,7 @@ def parse_offer(x,raw,raw_html,title):
             if isinstance(typ,str):typ=[typ]
             kinds={re.split(r"[/#]",str(t).rstrip("/"))[-1] for t in typ}
             if kinds and not kinds&{"PriceSpecification","UnitPriceSpecification"}:continue
-            if spec.get("priceCurrency") not in (None,"USD"):continue
+            if spec.get("priceCurrency",currency)!="USD":continue
             if not current_price_field(spec):continue
             candidates.append(spec.get("price"))
         for candidate in candidates:
@@ -273,10 +274,18 @@ def inventory_links(source,markdown):
         url=urljoin(source,target)
         if dealer_host(url)!=dealer_host(source) or urlsplit(url).scheme!="https":continue
         if urlsplit(url).username or urlsplit(url).password:continue
-        slug=unquote(urlsplit(url).path).rstrip("/").split("/")[-1].replace("-"," ")
-        if not re.search(r"(?i)\b(?:used|pre owned)\s+20\d\d\b",slug):continue
+        slug=unquote(urlsplit(url).path).rstrip("/").split("/")[-1].replace("-"," ").replace("+"," ")
         model=infer_model(slug)
         if not model or listing_key(url) in seen:continue
+        if not re.search(r"(?i)\b(?:used|pre owned)\s+20\d\d\b",slug):
+            # Some unit URLs start with the year. Require a unit identifier
+            # and independently matching used title, never a category or specs page.
+            if not re.match(r"(?i)^20\d\d\s",slug):continue
+            if not re.search(r"(?i)\b\d{5,}[a-z]?\b",slug):continue
+            if re.search(r"(?i)\b(?:specs?|specifications|sold|pending|new|unavailable)\b",slug):continue
+            if not q.identity({"title":slug,"model":model},label):continue
+            if not re.search(r"(?i)\b(?:used|pre[- ]owned)\b",label):continue
+            slug="Used "+slug
         if model not in TRACKED and not re.search(r"(?i)(?:BH|DB|QB|DS|FB|RB|BR|BHS|BHT|BHL|BHF|BHQ|DBQ|DBT|BHK|BHD|DBH|DBFS)$",model) and not re.search(r"(?i)two full bath|2 full bath|two bedroom|private bunk",label):continue
         if re.search(r"(?i)\b(?:sold|pending|unavailable)\b",label):continue
         seen.add(listing_key(url))
