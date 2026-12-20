@@ -144,9 +144,17 @@ def extract_batch(d,urls):
     if not key or not urls:return {}
     # Basic extract is billed 1 credit per 5 successful pages; round up conservatively per request.
     reserve=math.ceil(len(urls)/5)
+    # Provider usage includes production and staging. Fail closed if unavailable.
+    from quota import check
+    try:
+        provider_used,provider_limit=check("tavily",reserve)
+    except (RuntimeError, ValueError, KeyError, OSError, TimeoutError) as exc:
+        print("Full-page extract skipped: quota unverified or exhausted",type(exc).__name__)
+        return {}
     credits=d.setdefault("credits",{})
-    if credits.get(MONTH,0)+reserve>900:return {}
-    credits[MONTH]=credits.get(MONTH,0)+reserve
+    current=max(int(credits.get(MONTH,0)),provider_used)
+    if current+reserve>min(900,provider_limit):return {}
+    credits[MONTH]=current+reserve
     PATH.write_text(json.dumps(d,indent=2))
     req=urllib.request.Request("https://api.tavily.com/extract",data=json.dumps({"urls":urls,"extract_depth":"basic","include_images":True,"format":"markdown"}).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"})
     try:
