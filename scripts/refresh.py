@@ -35,12 +35,16 @@ blocked=ep.excluded_hosts(data["leads"].values())
 if holdout and slot in data["slots"] and data.get("verification_budget_v5"):
     print("Use existing discovery in this slot without new search charges")
     raise SystemExit(0)
+# Check provider-wide usage on every path, not just holdout. Provider totals
+# include staging and production; a local inventory ledger alone does not.
+# Reserve the maximum scheduled searches plus reference-image lookups.
+from quota import check
 if holdout:
     print("Excluded access-restricted hosts",len(blocked))
-    from quota import check
-    used,limit=check("tavily",14)
-    data["credits"][month]=max(used,data["credits"][month])
-    if data["credits"][month]+14>limit:raise SystemExit("Insufficient search allowance")
+used,limit=check("tavily",14)
+data["credits"][month]=max(used,data["credits"][month])
+if data["credits"][month]+14>limit:
+    raise SystemExit("Insufficient verified search allowance")
 if not holdout and slot in data["slots"] and data.get("verification_budget_v5"):
     raise SystemExit(0)
 data["verification_budget_v5"]=True
